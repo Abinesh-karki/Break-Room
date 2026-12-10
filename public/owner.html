@@ -31,7 +31,7 @@
         <div class="row"><input id="nn" placeholder="Name"><input id="np" type="number" placeholder="Price"><input id="nc" placeholder="Category"><button class="primary" onclick="addItem()">Add</button></div></div>
       <div class="card"><p class="muted">Items in pink were unreadable on the chalkboard and are hidden from customers. Set a price and tick "On menu" to show them.</p><div class="scroll"><table id="mt"></table></div></div>
       <div class="card"><h3>Payment QR</h3><div class="row" style="flex-wrap:wrap;align-items:flex-start">
-  <img id="payimg" alt="Current payment QR" style="width:160px;background:#fff;border-radius:10px;padding:6px">
+  <img id="payimg" alt="Current payment QR" style="width:160px;background:#fff;border-radius:8px;padding:8px">
   <div style="flex:1;min-width:220px"><p class="muted">Customers who choose "Pay by QR" see this. It's your Fonepay QR. To change it, upload a clear photo or screenshot of the new QR.</p>
   <input type="file" id="payfile" accept="image/png,image/jpeg,image/webp" onchange="uploadPay(this.files[0])"><p id="payerr" class="muted"></p>
   <button onclick="resetPay()">Use the original Breakroom Fonepay QR</button></div></div></div>
@@ -56,7 +56,7 @@
         <div id="ecat" class="muted" style="margin-bottom:8px"></div>
         <div class="scroll"><table id="et"></table></div></div>
     </section>
-    <section id="qr" style="display:none"><div class="card row" style="flex-wrap:wrap"><span class="muted">Print these and stick one on each table. They open <b id="purl"></b>. Phones must be on the same Wi-Fi as this PC.</span><span class="row" style="flex-wrap:wrap;justify-content:flex-start"><button class="ok" onclick="addTable()">+ Add table</button><button onclick="removeTable()">Remove last table</button><button class="primary" onclick="window.print()">Print all</button></span></div><p id="qerr" class="muted"></p><div class="grid" id="qrs"></div></section>
+    <section id="qr" style="display:none"><div class="card row" style="flex-wrap:wrap"><span class="muted">Print these and stick one on each table. They open <b id="purl"></b></span><span class="row" style="flex-wrap:wrap;justify-content:flex-start"><button class="ok" onclick="addTable()">+ Add table</button><button onclick="removeTable()">Remove last table</button><button class="primary" onclick="window.print()">Print all</button></span></div><p id="qerr" class="muted"></p><div class="grid" id="qrs"></div></section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
@@ -100,16 +100,16 @@ function draw() {
   setv('emsales', salesIn(sel)); setv('emexp', expIn(sel)); setv('emprof', salesIn(sel) - expIn(sel));
   const bycat = {}; list.forEach(e => bycat[e.category] = (bycat[e.category] || 0) + e.amount);
   document.getElementById('ecat').textContent = Object.entries(bycat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c}: ${rs(v)}`).join('   ·   ');
-  document.getElementById('et').innerHTML = list.length ? '<tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th><th>Entered by</th><th></th></tr>' + list.map(e => `<tr><td style="white-space:nowrap">${esc(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.category)}</td><td style="text-align:right;white-space:nowrap">${rs(e.amount)}</td><td>${esc(e.by || '')}</td><td><button class="danger" onclick="delExp(${e.id})">Delete</button></td></tr>`).join('') : '<tr><td class="muted">No expenses for this month yet.</td></tr>';
+  document.getElementById('et').innerHTML = list.length ? '<tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th><th>Entered by</th><th></th></tr>' + list.map(e => `<tr><td style="white-space:nowrap">${esc(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.category)}</td><td style="text-align:right;white-space:nowrap">${rs(e.amount)}</td><td>${esc(e.by || '')}</td><td><button class="danger" onclick="delExp(${e.id})">Delete</button></td></tr>`).join('') : '<tr><td class="muted">No expenses for this month yet</td></tr>';
   const tabs = [...new Set(unpaid.map(o => o.table))].sort((a, b) => a - b);
   document.getElementById('active').textContent = tabs.length + ' / ' + db.tables;
   document.getElementById('unpaid').textContent = 'Rs ' + unpaid.reduce((s, o) => s + o.total, 0).toLocaleString();
   document.getElementById('tables').innerHTML = tabs.map(t => { const tot = unpaid.filter(o => o.table === t).reduce((s, o) => s + o.total, 0);
     const bill = db.calls.find(c => c.table === t && c.kind === 'bill' && !c.done);
-    return `<div class="row" style="padding:6px 0"><span>Table ${t} · Rs ${tot} ${bill ? `<span class="pill new">Wants bill · ${bill.method === 'qr' ? 'QR' : 'Cash'}</span>` : ''}</span><span class="row"><button class="${bill && bill.method === 'qr' ? 'ok' : ''}" onclick="pay(${t},'qr')">Paid QR</button><button class="${bill && bill.method !== 'qr' ? 'ok' : ''}" onclick="pay(${t},'cash')">Paid cash</button></span></div>`; }).join('') || '<span class="muted">No open tables.</span>';
+    return `<div class="row" style="padding:8px 0;flex-wrap:wrap"><span>Table ${t} · Rs ${tot.toLocaleString()} ${bill ? `<span class="pill new">Wants bill · ${bill.method === 'qr' ? 'QR' : 'Cash'}</span>` : ''}</span><span class="row"><button class="${bill && bill.method === 'qr' ? 'ok' : ''}" onclick="pay(${t},'qr')">Paid QR</button><button class="${bill && bill.method !== 'qr' ? 'ok' : ''}" onclick="pay(${t},'cash')">Paid cash</button></span></div>`; }).join('') || '<span class="muted">No open tables</span>';
   const cnt = {}; today.forEach(o => o.lines.forEach(l => cnt[l.name] = (cnt[l.name] || 0) + l.qty));
   document.getElementById('top').innerHTML = '<tr><th>Item</th><th>Qty</th></tr>' + Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, q]) => `<tr><td>${esc(n)}</td><td>${q}</td></tr>`).join('');
-  document.getElementById('recent').innerHTML = '<tr><th>#</th><th>Table</th><th>Total</th><th>Status</th><th>Paid</th><th>Marked paid by</th></tr>' + db.orders.slice(-15).reverse().map(o => `<tr><td>${o.id}</td><td>${o.table}</td><td>Rs ${o.total}</td><td><span class="pill ${o.status}">${o.status}</span></td><td>${o.paid ? (o.method === 'qr' ? 'QR' : 'Cash') : 'No'}</td><td>${esc(o.paidBy || '')}</td></tr>`).join('');
+  document.getElementById('recent').innerHTML = '<tr><th>#</th><th>Table</th><th>Total</th><th>Status</th><th>Paid</th><th>Marked paid by</th></tr>' + db.orders.slice(-15).reverse().map(o => `<tr><td>${o.id}</td><td>${o.table}</td><td>Rs ${o.total.toLocaleString()}</td><td><span class="pill ${o.status}">${o.status}</span></td><td>${o.paid ? (o.method === 'qr' ? 'QR' : 'Cash') : 'No'}</td><td>${esc(o.paidBy || '')}</td></tr>`).join('');
   document.getElementById('mt').innerHTML = '<tr><th>Item</th><th>Price</th><th>Category</th><th>On menu</th><th></th></tr>' + db.menu.map(m => `<tr class="${m.available ? '' : 'off'}"><td>${esc(m.name)}${!m.price ? ' <span class="flag">price needed</span>' : ''}</td>
     <td><input type="number" value="${m.price}" style="width:90px" onchange="upd(${m.id},{price:this.value})"></td><td>${esc(m.category)}</td>
     <td><input type="checkbox" ${m.available ? 'checked' : ''} style="width:auto" onchange="upd(${m.id},{available:this.checked})"></td>
@@ -141,23 +141,23 @@ function uploadPay(f) {
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
     const r = await api('/api/owner/payqr', 'POST', { image: c.toDataURL('image/jpeg', .92) });
-    document.getElementById('payerr').textContent = r.ok ? 'Saved.' : (await r.json()).error; showPay();
+    document.getElementById('payerr').textContent = r.ok ? 'Saved' : (await r.json()).error; showPay();
   };
   img.src = url;
 }
-const resetPay = async () => { await api('/api/owner/payqr', 'POST', { image: null }); document.getElementById('payerr').textContent = 'Back to the original QR.'; showPay(); };
+const resetPay = async () => { await api('/api/owner/payqr', 'POST', { image: null }); document.getElementById('payerr').textContent = 'Back to the original QR'; showPay(); };
 async function addExp() {
   const body = { date: ed.value, desc: eds.value, category: ec.value, amount: ea.value };
   const r = await api('/api/owner/expense', 'POST', body);
   if (!r.ok) { eerr.textContent = (await r.json()).error; return; }
-  eerr.textContent = 'Added.'; eds.value = ''; ea.value = ''; refresh();
+  eerr.textContent = 'Added'; eds.value = ''; ea.value = ''; refresh();
 }
 const delExp = id => confirm('Delete this expense?') && api('/api/owner/expense/' + id, 'DELETE').then(refresh);
 async function archive() {
   const m = document.getElementById('arcm').value, msg = document.getElementById('arcmsg');
-  if (!m) { msg.textContent = 'Pick a month first.'; return; }
+  if (!m) { msg.textContent = 'Pick a month first'; return; }
   await exportXlsx();
-  if (!confirm('Excel file downloaded. Check it opened fine, then press OK to remove paid orders and expenses from before ' + m + '. This cannot be undone.')) { msg.textContent = 'Nothing was removed.'; return; }
+  if (!confirm('Excel file downloaded. Check it opened fine, then press OK to remove paid orders and expenses from before ' + m + '. This cannot be undone.')) { msg.textContent = 'Nothing was removed'; return; }
   const r = await api('/api/owner/archive', 'POST', { before: m });
   const j = await r.json();
   msg.textContent = r.ok ? `Removed ${j.orders} orders and ${j.expenses} expenses. They are in the Excel file.` : j.error;
@@ -167,9 +167,9 @@ async function showStorage() {
   const el = document.getElementById('storage');
   try {
     const r = await (await api('/api/owner/storage')).json();
-    if (r.mb == null) { el.textContent = 'Data is saved on this computer (data.json).'; return; }
+    if (r.mb == null) { el.textContent = 'Data is saved on this computer (data.json)'; return; }
     const pct = Math.round(r.mb / r.limitMb * 100);
-    el.textContent = `Online database: ${r.mb} MB used of the free ${r.limitMb} MB (${pct}%).` + (pct >= 80 ? ' Getting full: export to Excel and ask Claude to archive old orders.' : '');
+    el.textContent = `Online database: ${r.mb} MB used of the free ${r.limitMb} MB (${pct}%).` + (pct >= 80 ? ' Getting full, use the archive below' : '');
   } catch (e) { el.textContent = ''; }
 }
 const saveSet = () => api('/api/owner/settings', 'POST', { restaurant: rn.value, tables: tn.value }).then(refresh);

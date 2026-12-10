@@ -34,7 +34,7 @@ function draw(st) {
     <div class="muted">${mins(o.at)} min ago</div>
     <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}</li>`).join('')}</ul>
     ${o.note ? `<div class="muted">Note: ${esc(o.note)}</div>` : ''}
-    <button class="${next[o.status][2]}" style="width:100%;margin-top:8px" onclick="setS(${o.id},'${next[o.status][0]}')">${next[o.status][1]}</button></div>`).join('') || '<div class="card muted">No orders right now.</div>';
+    <button class="${next[o.status][2]}" style="width:100%;margin-top:12px" onclick="setS(${o.id},'${next[o.status][0]}')">${next[o.status][1]}</button></div>`).join('') || '<div class="card muted">No orders right now</div>';
   const open = st.calls.filter(c => !c.done);
   document.getElementById('callsWrap').style.display = open.length ? '' : 'none';
   document.getElementById('calls').innerHTML = open.map(c => `<div class="card row"><div><b>Table ${c.table}</b> <span class="pill ${c.kind === 'bill' ? 'cooking' : 'new'}">${callLabel(c)}</span><div class="muted">${mins(c.at)} min ago</div></div>

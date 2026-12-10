@@ -13,15 +13,15 @@
   <h3 class="cat">Note for the kitchen</h3>
   <textarea id="note" rows="2" maxlength="200" placeholder="Optional, e.g. less spicy, no onion"></textarea>
   <h3 class="cat">Your orders</h3>
-  <div id="mine" class="muted">No orders yet.</div>
-  <p class="muted">Prices in Rs (NPR).</p>
+  <div id="mine" class="muted">No orders yet</div>
+  <p class="muted">Prices in Rs (NPR)</p>
 </main>
 <div id="sheet" class="sheet" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="sh">
-  <div class="row"><h3 class="cat" id="sh" style="margin:0">Your bill</h3><button onclick="closeSheet()" aria-label="Close">✕</button></div>
-  <p style="font-size:22px;margin:8px 0"><b id="billTotal"></b></p>
+  <div class="row"><h3 class="cat first" id="sh" style="margin:0">Your bill</h3><button class="icon" onclick="closeSheet()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p style="font-size:28px;margin:12px 0;font-variant-numeric:tabular-nums"><b id="billTotal" style="font-weight:500"></b></p>
   <div id="choose"><p class="muted">How would you like to pay?</p>
     <div class="row"><button class="primary" style="flex:1" onclick="pay('qr')">Pay by QR</button><button style="flex:1" onclick="pay('cash')">Pay cash</button></div></div>
-  <div id="qrpay" hidden><img src="/payqr.png" alt="Fonepay QR for The Breakroom" style="width:100%;max-width:320px;display:block;margin:6px auto;background:#fff;border-radius:12px;padding:8px">
+  <div id="qrpay" hidden><img src="/payqr.png" alt="Fonepay QR for The Breakroom" style="width:100%;max-width:320px;display:block;margin:8px auto;background:#fff;border-radius:12px;padding:8px">
     <p class="muted" style="text-align:center">Scan with Fonepay or any banking app and pay the amount above. Then show the payment confirmation to staff.</p></div>
   <div id="cashpay" hidden><p>Staff will bring your bill to the table.</p></div>
 </div></div>
@@ -34,7 +34,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); };
 const slug = c => 'c-' + c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 async function load() {
-  if (!table) { document.getElementById('menu').innerHTML = '<div class="card">Scan the QR code on your table to order.</div>'; document.getElementById('cartbar').style.display = 'none'; return; }
+  if (!table) { document.getElementById('menu').innerHTML = '<div class="card">Scan the QR code on your table to order</div>'; document.getElementById('cartbar').style.display = 'none'; return; }
   document.getElementById('tbl').textContent = 'Table ' + table;
   const info = await (await fetch('/api/info')).json();
   document.getElementById('rname').textContent = info.restaurant;
@@ -46,11 +46,11 @@ async function load() {
 function render() {
   const cats = [...new Set(menu.map(m => m.category))];
   document.getElementById('menu').innerHTML = cats.map(c => `<h3 class="cat" id="${slug(c)}">${esc(c)}</h3>` +
-    menu.filter(m => m.category === c).map(m => `<div class="card row"><div><b>${esc(m.name)}</b><div class="price muted">Rs ${m.price}</div></div>
+    menu.filter(m => m.category === c).map(m => `<div class="card row"><div><b>${esc(m.name)}</b><div class="price muted">Rs ${m.price.toLocaleString()}</div></div>
     <div class="qty"><button aria-label="Remove one" onclick="chg(${m.id},-1)">−</button><span>${cart[m.id] || 0}</span><button aria-label="Add one" onclick="chg(${m.id},1)">+</button></div></div>`).join('')).join('');
   const n = Object.values(cart).reduce((a, b) => a + b, 0);
   const tot = menu.reduce((s, m) => s + (cart[m.id] || 0) * m.price, 0);
-  document.getElementById('cartinfo').textContent = n ? `${n} item${n > 1 ? 's' : ''} · Rs ${tot}` : 'Cart empty';
+  document.getElementById('cartinfo').textContent = n ? `${n} item${n > 1 ? 's' : ''} · Rs ${tot.toLocaleString()}` : 'Cart empty';
 }
 function chg(id, d) { cart[id] = Math.max(0, (cart[id] || 0) + d); render(); }
 async function place() {
@@ -69,7 +69,7 @@ let tableTotal = 0;
 const closeSheet = () => document.getElementById('sheet').hidden = true;
 async function askBill() {
   await mine();
-  document.getElementById('billTotal').textContent = 'Rs ' + tableTotal;
+  document.getElementById('billTotal').textContent = 'Rs ' + tableTotal.toLocaleString();
   for (const [id, show] of [['choose', 1], ['qrpay', 0], ['cashpay', 0]]) document.getElementById(id).hidden = !show;
   document.getElementById('sheet').hidden = false;
 }
@@ -82,7 +82,7 @@ async function mine() {
   const os = await (await fetch('/api/table/' + table)).json();
   const total = os.reduce((s, o) => s + o.total, 0); tableTotal = total;
   document.getElementById('mine').innerHTML = os.length ? os.map(o => `<div class="card"><div class="row"><b>#${o.id}</b><span class="pill ${o.status}">${o.status}</span></div>
-    <div class="muted">${o.lines.map(l => `${l.qty}× ${esc(l.name)}`).join(', ')}</div></div>`).join('') + `<div class="card row"><b>Running total</b><b>Rs ${total}</b></div>` : 'No orders yet.';
+    <div class="muted">${o.lines.map(l => `${l.qty}× ${esc(l.name)}`).join(', ')}</div></div>`).join('') + `<div class="card row"><b>Running total</b><b>Rs ${total.toLocaleString()}</b></div>` : 'No orders yet';
 }
 io().on('tick', () => table && mine());
 load();
