@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitchen · The Breakroom</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>Kitchen</h1><span class="row"><span id="who"></span><span id="count" class="muted"></span><button id="snd" onclick="unlock()">Enable sound</button></span></header>
+<main>
+  <form id="login" class="card" style="max-width:360px;margin:40px auto" onsubmit="event.preventDefault();login()">
+    <p><b>Your name</b></p><input id="sname" autocomplete="name" placeholder="e.g. Sita" maxlength="40"><p><b>Kitchen PIN</b></p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p id="err" class="muted"></p><button class="primary" style="width:100%">Open kitchen</button>
+  </form>
+  <div id="app" style="display:none">
+  <div id="callsWrap"><h3 class="cat">Table requests</h3><div class="grid" id="calls"></div></div>
+  <h3 class="cat">Orders</h3>
+  <div class="grid" id="list"></div>
+  </div>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const next = { new: ['cooking', 'Start cooking', 'warn'], cooking: ['ready', 'Mark ready', 'ok'], ready: ['served', 'Served to table', 'primary'] };
+const label = { waiter: 'Needs help', water: 'Water', bill: 'Bill' };
+const callLabel = c => c.kind === 'bill' ? (c.method === 'qr' ? 'Bill · paying by QR' : 'Bill · paying cash') : label[c.kind];
+let ctx = null;
+function unlock() { try { ctx = new AudioContext(); document.getElementById('snd').textContent = 'Sound on'; } catch (e) {} }
+function beep(f) { if (!ctx) return; const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = f; o.start(); o.stop(ctx.currentTime + .25); if (navigator.vibrate) navigator.vibrate(250); }
+const mins = t => Math.floor((Date.now() - t) / 60000);
+const order = { new: 0, cooking: 1, ready: 2 };
+let last = { orders: [], calls: [] };
+function draw(st) {
+  last = st;
+  const live = st.orders.filter(o => o.status in order).sort((a, b) => order[a.status] - order[b.status] || a.at - b.at);
+  document.getElementById('count').textContent = live.length + ' active';
+  document.getElementById('list').innerHTML = live.map(o => `<div class="card">
+    <div class="row"><b>Table ${o.table} · #${o.id}</b><span class="pill ${o.status}">${o.status}</span></div>
+    <div class="muted">${mins(o.at)} min ago</div>
+    <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}</li>`).join('')}</ul>
+    ${o.note ? `<div class="muted">Note: ${esc(o.note)}</div>` : ''}
+    <button class="${next[o.status][2]}" style="width:100%;margin-top:8px" onclick="setS(${o.id},'${next[o.status][0]}')">${next[o.status][1]}</button></div>`).join('') || '<div class="card muted">No orders right now.</div>';
+  const open = st.calls.filter(c => !c.done);
+  document.getElementById('callsWrap').style.display = open.length ? '' : 'none';
+  document.getElementById('calls').innerHTML = open.map(c => `<div class="card row"><div><b>Table ${c.table}</b> <span class="pill ${c.kind === 'bill' ? 'cooking' : 'new'}">${callLabel(c)}</span><div class="muted">${mins(c.at)} min ago</div></div>
+    <button class="ok" onclick="done(${c.id})">Done</button></div>`).join('');
+}
+let pin = sessionStorage.getItem('kpin') || '';
+const nameEl = () => document.getElementById('who');
+let staff = localStorage.getItem('staffName') || '';
+const changeName = () => { const v = (document.getElementById('sname').value || '').trim(); if (v) { staff = v.slice(0, 40); localStorage.setItem('staffName', staff); } };
+const showWho = () => { nameEl().innerHTML = ''; const b = document.createElement('button'); b.textContent = staff + ' · change'; b.title = 'Change who is using this screen'; b.onclick = () => { localStorage.removeItem('staffName'); sessionStorage.clear(); location.reload(); }; nameEl().appendChild(b); };
+const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pin': pin, 'x-staff': encodeURIComponent(staff) }, body: JSON.stringify(b || {}) });
+const setS = (id, status) => post(`/api/order/${id}/status`, { status });
+const done = id => post(`/api/call/${id}/done`);
+async function login() {
+  changeName(); if (!staff) { document.getElementById('err').textContent = 'Enter your name'; return; }
+  const v = document.getElementById('pin').value; if (v) pin = v;
+  const r = await fetch('/api/state', { headers: { 'x-pin': pin } });
+  if (!r.ok) { document.getElementById('err').textContent = 'Wrong PIN'; sessionStorage.removeItem('kpin'); return; }
+  sessionStorage.setItem('kpin', pin); showWho();
+  document.getElementById('login').style.display = 'none'; document.getElementById('app').style.display = 'block';
+  draw(await r.json());
+  const s = io({ auth: { pin } }); s.on('state', draw); s.on('alert', a => { if (a.kind === 'order') beep(880); else if (a.kind === 'waiter' || a.kind === 'water' || a.kind === 'bill') beep(660); });
+}
+document.getElementById('sname').value = staff;
+if (pin) login();
+setInterval(() => draw(last), 30000);
+</script>
+</body></html>

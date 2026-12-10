@@ -1,0 +1,492 @@
+[
+  {
+    "id": 1,
+    "name": "Aalu paratha",
+    "price": 100,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 2,
+    "name": "Chaana",
+    "price": 45,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 3,
+    "name": "Boiled eggs (2 pcs)",
+    "price": 70,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 4,
+    "name": "Plain omelette",
+    "price": 80,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 5,
+    "name": "Masala omelette",
+    "price": 110,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 6,
+    "name": "French toast",
+    "price": 80,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 7,
+    "name": "Plain toast (butter/jam)",
+    "price": 50,
+    "category": "Breakfast",
+    "available": true
+  },
+  {
+    "id": 8,
+    "name": "Mushroom",
+    "price": 45,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 9,
+    "name": "Tofu",
+    "price": 45,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 10,
+    "name": "Buff sausage",
+    "price": 50,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 11,
+    "name": "Chicken sausage",
+    "price": 60,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 12,
+    "name": "Salami (buff)",
+    "price": 60,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 13,
+    "name": "Salami (chicken)",
+    "price": 70,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 14,
+    "name": "Syabhaley (buff)",
+    "price": 60,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 15,
+    "name": "Syabhaley (chicken)",
+    "price": 75,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 16,
+    "name": "Drumstick",
+    "price": 70,
+    "category": "Stickfood",
+    "available": true
+  },
+  {
+    "id": 17,
+    "name": "Wai Wai sadheko",
+    "price": 100,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 18,
+    "name": "Chicken chilly",
+    "price": 230,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 19,
+    "name": "Sausage chilly (buff)",
+    "price": 120,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 20,
+    "name": "Sausage chilly (chicken)",
+    "price": 140,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 21,
+    "name": "Peanut sadheko",
+    "price": 120,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 22,
+    "name": "Buff choila",
+    "price": 150,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 23,
+    "name": "Chicken choila",
+    "price": 170,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 24,
+    "name": "French fries",
+    "price": 150,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 25,
+    "name": "French fries (peri-peri/cheese)",
+    "price": 200,
+    "category": "Appetizer",
+    "available": true
+  },
+  {
+    "id": 26,
+    "name": "Veg fried rice (half)",
+    "price": 75,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 27,
+    "name": "Veg fried rice (full)",
+    "price": 130,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 28,
+    "name": "Egg fried rice (half)",
+    "price": 80,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 29,
+    "name": "Egg fried rice (full)",
+    "price": 150,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 30,
+    "name": "Buff fried rice (half)",
+    "price": 80,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 31,
+    "name": "Buff fried rice (full)",
+    "price": 150,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 32,
+    "name": "Chicken fried rice (half)",
+    "price": 100,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 33,
+    "name": "Chicken fried rice (full)",
+    "price": 180,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 34,
+    "name": "Mix fried rice (half)",
+    "price": 120,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 35,
+    "name": "Mix fried rice (full)",
+    "price": 200,
+    "category": "Fried rice",
+    "available": true
+  },
+  {
+    "id": 36,
+    "name": "Veg chowmein (half)",
+    "price": 80,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 37,
+    "name": "Veg chowmein (full)",
+    "price": 140,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 38,
+    "name": "Egg chowmein (half)",
+    "price": 90,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 39,
+    "name": "Egg chowmein (full)",
+    "price": 160,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 40,
+    "name": "Buff chowmein (half)",
+    "price": 100,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 41,
+    "name": "Buff chowmein (full)",
+    "price": 180,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 42,
+    "name": "Chicken chowmein (half)",
+    "price": 110,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 43,
+    "name": "Chicken chowmein (full)",
+    "price": 200,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 44,
+    "name": "Mix chowmein (half)",
+    "price": 130,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 45,
+    "name": "Mix chowmein (full)",
+    "price": 230,
+    "category": "Chowmein",
+    "available": true
+  },
+  {
+    "id": 46,
+    "name": "Steam momo (buff)",
+    "price": 150,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 47,
+    "name": "Steam momo (chicken)",
+    "price": 160,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 48,
+    "name": "Kothey momo (buff)",
+    "price": 160,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 49,
+    "name": "Kothey momo (chicken)",
+    "price": 170,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 50,
+    "name": "Fry momo (buff)",
+    "price": 170,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 51,
+    "name": "Fry momo (chicken)",
+    "price": 180,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 52,
+    "name": "C. momo (buff)",
+    "price": 170,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 53,
+    "name": "C. momo (chicken)",
+    "price": 180,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 54,
+    "name": "Jhol momo (buff)",
+    "price": 170,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 55,
+    "name": "Jhol momo (chicken)",
+    "price": 180,
+    "category": "Momo",
+    "available": true
+  },
+  {
+    "id": 56,
+    "name": "Coke / Sprite / Fanta",
+    "price": 80,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 57,
+    "name": "Masala Coke / Sprite / Fanta",
+    "price": 90,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 58,
+    "name": "Iced milk coffee",
+    "price": 150,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 59,
+    "name": "Cold black coffee",
+    "price": 130,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 60,
+    "name": "Mint lemonade",
+    "price": 165,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 61,
+    "name": "Virgin mojito",
+    "price": 0,
+    "category": "Ice beverage",
+    "available": false
+  },
+  {
+    "id": 62,
+    "name": "Lemon soda",
+    "price": 125,
+    "category": "Ice beverage",
+    "available": true
+  },
+  {
+    "id": 63,
+    "name": "Black tea",
+    "price": 30,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 64,
+    "name": "Lemon tea",
+    "price": 40,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 65,
+    "name": "Milk tea",
+    "price": 50,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 66,
+    "name": "Black coffee",
+    "price": 80,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 67,
+    "name": "Milk coffee",
+    "price": 100,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 68,
+    "name": "Hot chocolate",
+    "price": 140,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 69,
+    "name": "Hot lemon",
+    "price": 80,
+    "category": "Beverage",
+    "available": true
+  },
+  {
+    "id": 70,
+    "name": "Hot lemon with ginger & honey",
+    "price": 150,
+    "category": "Beverage",
+    "available": true
+  }
+]

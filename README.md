@@ -1,0 +1,45 @@
+# The Breakroom: QR ordering
+
+Three screens. Customers scan the QR code on their table, order from their phone, and can call staff, ask for water or request the bill. The kitchen sees orders live (new, cooking, ready, served) plus staff and water requests, with a beep. The owner sees sales and bill requests, marks tables paid, edits the menu and prices, and prints QR codes.
+
+The menu comes from the chalkboard and lives in `breakroom-menu.json`. A few items whose prices were unreadable start hidden: set their price in the owner screen and tick "On menu".
+
+## Run it
+
+```
+npm install
+OWNER_PIN=4821 npm start
+```
+
+Or double-click `start.bat`: it opens the kitchen and owner pages in separate tabs. The plain address (http://localhost:3000) goes to the customer menu, so customers never see staff links.
+
+| Screen | URL |
+|---|---|
+| Customer menu | /menu.html?table=N (opened by scanning the QR code) |
+| Kitchen | /kitchen.html (kitchen PIN, tap "Enable sound" once) |
+| Owner | /owner.html (PIN needed) |
+
+## Phones on the same Wi-Fi
+
+Find your laptop's IP (`ipconfig`), then open http://YOUR-IP:3000 on phones. QR codes (Owner → QR codes → Print) automatically point to this PC's Wi-Fi address. If that address changes, reprint them, or set `PUBLIC_URL` to a fixed address.
+
+## Put it online (Cloudflare Tunnel)
+
+```
+cloudflared tunnel --url http://localhost:3000
+```
+Or route a hostname such as order.kagajapatra.com to port 3000 in your existing tunnel, then start with `PUBLIC_URL=https://order.kagajapatra.com`.
+
+## Notes
+- All records are kept in `records.xlsx` in this folder (orders, items sold, expenses, daily and monthly summary), updated a few seconds after each change. If it is open in Excel the update waits until you close it. Owner → Export to Excel downloads the same file any time.
+- Data is saved in `data.json`. Delete it to reset to the Breakroom menu.
+- The kitchen page needs the kitchen PIN (default 2580, set KITCHEN_PIN or edit start.bat). The owner PIN also opens it.
+- Windows PowerShell: `$env:OWNER_PIN="4821"; npm start`
+
+## Online on Render (free)
+
+1. Make a free Neon database (neon.tech) and copy its connection string (`postgresql://...`).
+2. On render.com: New > Blueprint, pick this repository. Fill in `DATABASE_URL` (the Neon string), `OWNER_PIN` and `KITCHEN_PIN`.
+3. The app gets a fixed address like `https://breakroom.onrender.com`. QR codes on the Owner page use it automatically, so print them from the online Owner page.
+4. Free Render sleeps after 15 idle minutes. Keep it awake with a free monitor (e.g. UptimeRobot) that opens `https://YOUR-APP.onrender.com/healthz` every 5 minutes.
+5. Records: use Owner > Export to Excel (the records.xlsx file on Render is temporary).

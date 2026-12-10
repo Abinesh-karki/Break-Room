@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner · The Breakroom</title><link rel="stylesheet" href="style.css"><style>@media print{header,#dash,#menu,#qr>.card:first-child{display:none!important}body,main{background:#fff;color:#000}#qrs{grid-template-columns:repeat(3,1fr)}#qrs .card{background:#fff;color:#000;border:1px dashed #999;break-inside:avoid}#qrs .muted{color:#333}.noprint,#qerr{display:none!important}}</style></head>
+<body>
+<header><h1>Owner</h1><span id="who"></span><span class="tabs"><button class="on" onclick="tab('dash',this)">Overview</button><button onclick="tab('exp',this)">Expenses</button><button onclick="tab('menu',this)">Menu</button><button onclick="tab('qr',this)">QR codes</button><button class="primary" onclick="exportXlsx()">Export to Excel</button></span></header>
+<main>
+  <div id="login" class="card" style="max-width:360px;margin:40px auto"><p><b>Who is this?</b></p><select id="sname"><option value="">Choose owner</option><option>Brabim</option><option>Sushant</option></select><p><b>Owner PIN</b></p><input id="pin" type="password"><p id="err" class="muted"></p><button class="primary" onclick="login()">Open</button></div>
+  <div id="app" style="display:none">
+    <section id="dash">
+      <div class="stats">
+        <div class="stat"><span class="muted">Today's expenses</span><b id="texp"></b></div>
+        <div class="stat"><span class="muted">Today's profit</span><b id="tprof"></b></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="muted">Sales this month</span><b id="msales"></b></div>
+        <div class="stat"><span class="muted">Expenses this month</span><b id="mexp"></b></div>
+        <div class="stat"><span class="muted">Profit this month</span><b id="mprof"></b></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="muted">Today's sales</span><b id="sales"></b></div>
+        <div class="stat"><span class="muted">Orders today</span><b id="nord"></b></div>
+        <div class="stat"><span class="muted">Active tables</span><b id="active"></b></div>
+        <div class="stat"><span class="muted">Unpaid</span><b id="unpaid"></b></div>
+      </div>
+      <div class="card"><h3>Open tables</h3><div id="tables"></div></div>
+      <div class="card"><h3>Top items today</h3><table id="top"></table></div>
+      <div class="card"><h3>Recent orders</h3><div class="scroll"><table id="recent"></table></div></div>
+    </section>
+    <section id="menu" style="display:none">
+      <div class="card"><h3>Add item</h3>
+        <div class="row"><input id="nn" placeholder="Name"><input id="np" type="number" placeholder="Price"><input id="nc" placeholder="Category"><button class="primary" onclick="addItem()">Add</button></div></div>
+      <div class="card"><p class="muted">Items in pink were unreadable on the chalkboard and are hidden from customers. Set a price and tick "On menu" to show them.</p><div class="scroll"><table id="mt"></table></div></div>
+      <div class="card"><h3>Payment QR</h3><div class="row" style="flex-wrap:wrap;align-items:flex-start">
+  <img id="payimg" alt="Current payment QR" style="width:160px;background:#fff;border-radius:10px;padding:6px">
+  <div style="flex:1;min-width:220px"><p class="muted">Customers who choose "Pay by QR" see this. It's your Fonepay QR. To change it, upload a clear photo or screenshot of the new QR.</p>
+  <input type="file" id="payfile" accept="image/png,image/jpeg,image/webp" onchange="uploadPay(this.files[0])"><p id="payerr" class="muted"></p>
+  <button onclick="resetPay()">Use the original Breakroom Fonepay QR</button></div></div></div>
+<div class="card"><h3>Settings</h3><div class="row"><input id="rn" placeholder="Restaurant name"><input id="tn" type="number" placeholder="Tables"><button onclick="saveSet()">Save</button></div></div>
+    </section>
+    <section id="exp" style="display:none">
+      <form class="card" onsubmit="event.preventDefault();addExp()"><h3>Add expense</h3>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+          <input id="ed" type="date" aria-label="Date" required>
+          <input id="eds" placeholder="What for, e.g. chicken 5 kg" aria-label="Description" required>
+          <input id="ec" list="ecats" placeholder="Category" aria-label="Category">
+          <input id="ea" type="number" min="0" step="any" inputmode="decimal" placeholder="Amount (Rs)" aria-label="Amount" required>
+          <button class="primary">Add</button>
+        </div><datalist id="ecats"><option>Ingredients</option><option>Drinks stock</option><option>Gas</option><option>Rent</option><option>Salary</option><option>Electricity</option><option>Water</option><option>Internet</option><option>Supplies</option><option>Repairs</option><option>Other</option></datalist>
+        <p id="eerr" class="muted"></p></form>
+      <div class="card"><div class="row" style="flex-wrap:wrap"><h3 style="margin:0">Expenses for</h3><input id="em" type="month" style="width:auto" onchange="draw()"></div>
+        <div class="stats" style="margin-top:12px"><div class="stat"><span class="muted">Sales</span><b id="emsales"></b></div><div class="stat"><span class="muted">Expenses</span><b id="emexp"></b></div><div class="stat"><span class="muted">Profit</span><b id="emprof"></b></div></div>
+        <div id="ecat" class="muted" style="margin-bottom:8px"></div>
+        <div class="scroll"><table id="et"></table></div></div>
+    </section>
+    <section id="qr" style="display:none"><div class="card row" style="flex-wrap:wrap"><span class="muted">Print these and stick one on each table. They open <b id="purl"></b>. Phones must be on the same Wi-Fi as this PC.</span><span class="row" style="flex-wrap:wrap;justify-content:flex-start"><button class="ok" onclick="addTable()">+ Add table</button><button onclick="removeTable()">Remove last table</button><button class="primary" onclick="window.print()">Print all</button></span></div><p id="qerr" class="muted"></p><div class="grid" id="qrs"></div></section>
+  </div>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pin = sessionStorage.getItem('pin') || '', db;
+const nameEl = () => document.getElementById('who');
+const OWNERS = ['Brabim', 'Sushant'];
+let staff = localStorage.getItem('ownerName') || '';
+if (!OWNERS.includes(staff)) staff = '';
+const changeName = () => { const v = (document.getElementById('sname').value || '').trim(); if (v) { staff = v.slice(0, 40); localStorage.setItem('ownerName', staff); } };
+const showWho = () => { nameEl().innerHTML = ''; const b = document.createElement('button'); b.textContent = staff + ' · change'; b.title = 'Change who is using this screen'; b.onclick = () => { localStorage.removeItem('ownerName'); sessionStorage.clear(); location.reload(); }; nameEl().appendChild(b); };
+const api = (u, m = 'GET', b) => fetch(u, { method: m, headers: { 'Content-Type': 'application/json', 'x-pin': pin, 'x-staff': encodeURIComponent(staff) }, body: b ? JSON.stringify(b) : undefined });
+async function login() {
+  changeName(); if (!staff) { document.getElementById('err').textContent = 'Choose who you are'; return; }
+  if (document.getElementById('pin').value) pin = document.getElementById('pin').value;
+  const r = await api('/api/owner'); if (!r.ok) { document.getElementById('err').textContent = 'Wrong PIN'; return; }
+  sessionStorage.setItem('pin', pin); db = await r.json(); connect(); showWho();
+  document.getElementById('login').style.display = 'none'; document.getElementById('app').style.display = 'block'; draw();
+}
+function tab(id, b) { ['dash', 'exp', 'menu', 'qr'].forEach(s => document.getElementById(s).style.display = s === id ? 'block' : 'none'); document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); }
+function draw() {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const today = db.orders.filter(o => o.at >= start.getTime());
+  const unpaid = db.orders.filter(o => !o.paid);
+  document.getElementById('sales').textContent = 'Rs ' + today.reduce((s, o) => s + o.total, 0).toLocaleString();
+  document.getElementById('nord').textContent = today.length;
+  const rs = n => 'Rs ' + Math.round(n).toLocaleString();
+  const pad = n => String(n).padStart(2, '0');
+  const now = new Date(), todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, monthStr = todayStr.slice(0, 7);
+  const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const exps = db.expenses || [];
+  const salesIn = pre => db.orders.filter(o => dayOf(o.at).startsWith(pre)).reduce((s, o) => s + o.total, 0);
+  const expIn = pre => exps.filter(e => e.date.startsWith(pre)).reduce((s, e) => s + e.amount, 0);
+  const setv = (id, v) => { const el = document.getElementById(id); el.textContent = rs(v); el.style.color = v < 0 ? '#ff8a8a' : ''; };
+  setv('texp', expIn(todayStr)); setv('tprof', salesIn(todayStr) - expIn(todayStr));
+  setv('msales', salesIn(monthStr)); setv('mexp', expIn(monthStr)); setv('mprof', salesIn(monthStr) - expIn(monthStr));
+  const emEl = document.getElementById('em'); if (!emEl.value) emEl.value = monthStr;
+  const edEl = document.getElementById('ed'); if (!edEl.value) edEl.value = todayStr;
+  const sel = emEl.value, list = exps.filter(e => e.date.startsWith(sel)).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  setv('emsales', salesIn(sel)); setv('emexp', expIn(sel)); setv('emprof', salesIn(sel) - expIn(sel));
+  const bycat = {}; list.forEach(e => bycat[e.category] = (bycat[e.category] || 0) + e.amount);
+  document.getElementById('ecat').textContent = Object.entries(bycat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c}: ${rs(v)}`).join('   ·   ');
+  document.getElementById('et').innerHTML = list.length ? '<tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th><th>Entered by</th><th></th></tr>' + list.map(e => `<tr><td style="white-space:nowrap">${esc(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.category)}</td><td style="text-align:right;white-space:nowrap">${rs(e.amount)}</td><td>${esc(e.by || '')}</td><td><button class="danger" onclick="delExp(${e.id})">Delete</button></td></tr>`).join('') : '<tr><td class="muted">No expenses for this month yet.</td></tr>';
+  const tabs = [...new Set(unpaid.map(o => o.table))].sort((a, b) => a - b);
+  document.getElementById('active').textContent = tabs.length + ' / ' + db.tables;
+  document.getElementById('unpaid').textContent = 'Rs ' + unpaid.reduce((s, o) => s + o.total, 0).toLocaleString();
+  document.getElementById('tables').innerHTML = tabs.map(t => { const tot = unpaid.filter(o => o.table === t).reduce((s, o) => s + o.total, 0);
+    const bill = db.calls.find(c => c.table === t && c.kind === 'bill' && !c.done);
+    return `<div class="row" style="padding:6px 0"><span>Table ${t} · Rs ${tot} ${bill ? `<span class="pill new">Wants bill · ${bill.method === 'qr' ? 'QR' : 'Cash'}</span>` : ''}</span><span class="row"><button class="${bill && bill.method === 'qr' ? 'ok' : ''}" onclick="pay(${t},'qr')">Paid QR</button><button class="${bill && bill.method !== 'qr' ? 'ok' : ''}" onclick="pay(${t},'cash')">Paid cash</button></span></div>`; }).join('') || '<span class="muted">No open tables.</span>';
+  const cnt = {}; today.forEach(o => o.lines.forEach(l => cnt[l.name] = (cnt[l.name] || 0) + l.qty));
+  document.getElementById('top').innerHTML = '<tr><th>Item</th><th>Qty</th></tr>' + Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, q]) => `<tr><td>${esc(n)}</td><td>${q}</td></tr>`).join('');
+  document.getElementById('recent').innerHTML = '<tr><th>#</th><th>Table</th><th>Total</th><th>Status</th><th>Paid</th><th>Marked paid by</th></tr>' + db.orders.slice(-15).reverse().map(o => `<tr><td>${o.id}</td><td>${o.table}</td><td>Rs ${o.total}</td><td><span class="pill ${o.status}">${o.status}</span></td><td>${o.paid ? (o.method === 'qr' ? 'QR' : 'Cash') : 'No'}</td><td>${esc(o.paidBy || '')}</td></tr>`).join('');
+  document.getElementById('mt').innerHTML = '<tr><th>Item</th><th>Price</th><th>Category</th><th>On menu</th><th></th></tr>' + db.menu.map(m => `<tr class="${m.available ? '' : 'off'}"><td>${esc(m.name)}${!m.price ? ' <span class="flag">price needed</span>' : ''}</td>
+    <td><input type="number" value="${m.price}" style="width:90px" onchange="upd(${m.id},{price:this.value})"></td><td>${esc(m.category)}</td>
+    <td><input type="checkbox" ${m.available ? 'checked' : ''} style="width:auto" onchange="upd(${m.id},{available:this.checked})"></td>
+    <td><button class="danger" onclick="del(${m.id})">Remove</button></td></tr>`).join('');
+  document.getElementById('purl').textContent = db.publicUrl; showPay(); document.getElementById('rn').value = db.restaurant; document.getElementById('tn').value = db.tables;
+  document.getElementById('qrs').innerHTML = Array.from({ length: db.tables }, (_, i) => `<div class="card" style="text-align:center"><b>${esc(db.restaurant)}</b><img src="/qr/${i + 1}.png" style="width:100%"><b>Table ${i + 1}</b><div class="muted">Scan to order</div><a class="noprint muted" href="/qr/${i + 1}.png" download="breakroom-table-${i + 1}.png" style="text-decoration:underline">Save image</a></div>`).join('');
+}
+const refresh = async () => { db = await (await api('/api/owner')).json(); draw(); };
+const upd = (id, ch) => api('/api/owner/menu', 'POST', { id, ...ch }).then(refresh);
+const del = id => confirm('Remove this item?') && api('/api/owner/menu/' + id, 'DELETE').then(refresh);
+const pay = (t, method) => api('/api/owner/pay/' + t, 'POST', { method }).then(refresh);
+async function exportXlsx() {
+  const r = await api('/api/owner/export.xlsx'); if (!r.ok) return;
+  const a = document.createElement('a'), d = new Date();
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `breakroom-records-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const addItem = () => api('/api/owner/menu', 'POST', { name: nn.value, price: np.value, category: nc.value }).then(() => { nn.value = np.value = nc.value = ''; refresh(); });
+const setTables = async n => { const r = await api('/api/owner/settings', 'POST', { tables: n }); document.getElementById('qerr').textContent = r.ok ? '' : (await r.json()).error; refresh(); };
+const addTable = () => setTables(db.tables + 1);
+const removeTable = () => db.tables > 1 && confirm('Remove table ' + db.tables + '?') && setTables(db.tables - 1);
+const showPay = () => document.getElementById('payimg').src = '/payqr.png?' + Date.now();
+function uploadPay(f) {
+  if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = async () => {
+    const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const r = await api('/api/owner/payqr', 'POST', { image: c.toDataURL('image/jpeg', .92) });
+    document.getElementById('payerr').textContent = r.ok ? 'Saved.' : (await r.json()).error; showPay();
+  };
+  img.src = url;
+}
+const resetPay = async () => { await api('/api/owner/payqr', 'POST', { image: null }); document.getElementById('payerr').textContent = 'Back to the original QR.'; showPay(); };
+async function addExp() {
+  const body = { date: ed.value, desc: eds.value, category: ec.value, amount: ea.value };
+  const r = await api('/api/owner/expense', 'POST', body);
+  if (!r.ok) { eerr.textContent = (await r.json()).error; return; }
+  eerr.textContent = 'Added.'; eds.value = ''; ea.value = ''; refresh();
+}
+const delExp = id => confirm('Delete this expense?') && api('/api/owner/expense/' + id, 'DELETE').then(refresh);
+const saveSet = () => api('/api/owner/settings', 'POST', { restaurant: rn.value, tables: tn.value }).then(refresh);
+let sock = null;
+const connect = () => { if (sock) return; sock = io({ auth: { pin } }); sock.on('state', () => db && refresh()); };
+document.getElementById('sname').value = staff;
+if (pin) login();
+</script>
+</body></html>

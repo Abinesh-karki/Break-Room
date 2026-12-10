@@ -1,0 +1,42 @@
+/* The Breakroom: chalkboard look shared by customer, kitchen and owner screens */
+@import url('https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Figtree:wght@400;600;700&display=swap');
+:root{--bg:#1c2320;--board:#242c28;--line:#3a4540;--ink:#f1efe6;--dim:#b3b8ae;--yel:#f3d75a;--pink:#f4a9b8;--mint:#a8e0b8;--wood:#6b4a2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.5 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:inherit;text-decoration:none}
+header{background:#151a18;border-bottom:5px solid var(--wood);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font:700 26px/1.1 Kalam,cursive;margin:0;color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--board);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button{border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:42px;font:600 15px Figtree,sans-serif;cursor:pointer;background:#2f3833;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--yel);outline-offset:1px}
+button.primary{background:var(--yel);color:#1c2320;border-color:var(--yel)}
+button.ok{background:var(--mint);color:#13261b;border-color:var(--mint)}
+button.warn{background:var(--yel);color:#2b2200;border-color:var(--yel)}
+button.danger{background:#e26d6d;color:#fff;border-color:#e26d6d}
+input,select,textarea{padding:10px;border:1px solid var(--line);border-radius:10px;font:16px Figtree,sans-serif;width:100%;background:#1a201d;color:var(--ink)}
+.muted{color:var(--dim);font-size:14px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.new{background:var(--pink);color:#3a1018}.cooking{background:var(--yel);color:#3a2e00}
+.ready{background:var(--mint);color:#0f2a1a}.served{background:#3a4540;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cat{margin:22px 0 8px;font:700 26px/1.1 Kalam,cursive;color:var(--yel)}
+.price{font-weight:700;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:8px}.qty button{width:42px;padding:6px}.qty span{min-width:1.4em;text-align:center;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.chips a{flex:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+#cartbar{position:fixed;bottom:0;left:0;right:0;background:#151a18;border-top:3px solid var(--yel);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.toast{position:fixed;top:76px;right:16px;left:16px;max-width:360px;margin-left:auto;background:var(--ink);color:#1c2320;font-weight:600;padding:12px 16px;border-radius:12px;z-index:20;animation:fade 4s forwards}
+@keyframes fade{0%,85%{opacity:1}100%{opacity:0}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.stat{background:var(--board);border:1px solid var(--line);border-radius:14px;padding:14px}.stat b{font-size:24px;display:block}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}th{color:var(--dim);font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button.on{background:var(--yel);color:#1c2320;border-color:var(--yel)}
+.off td{opacity:.55}
+.flag{color:var(--pink);font-size:13px;font-weight:700}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sheet[hidden]{display:none}
+.sheetin{width:100%;max-width:440px;max-height:92vh;overflow:auto;margin:0}

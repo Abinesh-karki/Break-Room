@@ -1,0 +1,254 @@
+// QR ordering system (customer, kitchen, owner) - Express + Socket.io, data kept in data.json or Postgres (see store.js)
+const express = require('express');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const QRCode = require('qrcode');
+const { Server } = require('socket.io');
+const records = require('./records');
+const store = require('./store');
+
+const PORT = process.env.PORT || 3000;
+const OWNER_PIN = process.env.OWNER_PIN || '1234';
+const KITCHEN_PIN = process.env.KITCHEN_PIN || '2580';
+// DATA_DIR lets a host (e.g. Render with a persistent disk) keep data outside the code folder
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+const DATA = path.join(DATA_DIR, 'data.json');
+
+const defaults = {
+  restaurant: 'The Breakroom',
+  tables: 10,
+  menu: require('./breakroom-menu.json'),
+  orders: [],
+  calls: [],
+  nextOrder: 1,
+  nextCall: 1
+};
+// The Breakroom's Fonepay merchant QR (decoded from the printed standee)
+const FONEPAY_QR = '00020101021126350011fonepay.com071622224100218645325204701153035245802NP5914THE BREAK ROOM6012Kathmandu MP6211070722476966304a88e';
+
+let db = null;
+function prepare(loaded) {
+db = loaded || structuredClone(defaults);
+if (!db.payQr) db.payQr = FONEPAY_QR;
+// Replace the old sample menu (My Restaurant, Dal Bhat, Thukpa...) and its test orders with the Breakroom menu
+if (db.restaurant === 'My Restaurant' && db.menu.some(m => m.name === 'Dal Bhat Set')) {
+  Object.assign(db, { restaurant: 'The Breakroom', menu: structuredClone(defaults.menu), orders: [], calls: [], nextOrder: 1, nextCall: 1 });
+}
+if (!db.expenses) { db.expenses = []; db.nextExpense = 1; }
+// Fill in prices that were missing in data.json once breakroom-menu.json has them
+for (const seed of defaults.menu) {
+  const m = db.menu.find(x => x.id === seed.id && x.name === seed.name);
+  if (m && !m.price && seed.price) { m.price = seed.price; m.available = true; }
+}
+}
+const RECORDS = path.join(DATA_DIR, 'records.xlsx');
+// records.xlsx is rewritten a few seconds after each change. If it is open in Excel, Windows locks it, so try again every minute.
+let recTimer = null;
+const writeRecords = () => {
+  clearTimeout(recTimer);
+  recTimer = setTimeout(async () => {
+    try { await records.build(db).xlsx.writeFile(RECORDS); }
+    catch (e) { console.log('records.xlsx is open in Excel or locked; will try again in 1 minute.'); recTimer = setTimeout(writeRecords, 60000); }
+  }, 3000);
+};
+const save = () => { store.save(db, DATA); writeRecords(); };
+
+const app = express();
+app.set('trust proxy', true);
+const server = http.createServer(app);
+const io = new Server(server);
+app.use(express.json({ limit: '3mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Address phones use to reach this PC: PUBLIC_URL if set, else this PC's Wi-Fi/LAN IP
+const lanIp = () => {
+  const all = Object.entries(os.networkInterfaces()).flatMap(([name, list]) =>
+    (list || []).filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, ip: a.address })));
+  const virtual = /vethernet|virtualbox|vmware|wsl|hyper-v|docker|loopback/i;
+  const real = all.filter(a => !virtual.test(a.name));
+  const pick = real.find(a => a.ip.startsWith('192.168.')) || real.find(a => a.ip.startsWith('10.')) || real[0] || all[0];
+  return pick ? pick.ip : 'localhost';
+};
+const publicBase = req => {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+  const host = req.get('host') || '';
+  return /^(localhost|127\.)/.test(host) ? `http://${lanIp()}:${PORT}` : `${req.protocol}://${host}`;
+};
+const who = req => { try { return decodeURIComponent(req.get('x-staff') || '').trim().slice(0, 40); } catch (e) { return ''; } };
+const validTable = t => Number.isInteger(t) && t >= 1 && t <= db.tables;
+const needPin = (req, res, next) =>
+  req.get('x-pin') === OWNER_PIN ? next() : res.status(401).json({ error: 'Wrong PIN' });
+const needStaff = (req, res, next) =>
+  [KITCHEN_PIN, OWNER_PIN].includes(req.get('x-pin')) ? next() : res.status(401).json({ error: 'Wrong PIN' });
+// Staff sockets (kitchen/owner) join the 'staff' room with a PIN; customers only get a 'tick' to refresh their own orders
+io.on('connection', sock => {
+  const pin = sock.handshake.auth && sock.handshake.auth.pin;
+  if (pin === KITCHEN_PIN || pin === OWNER_PIN) sock.join('staff');
+});
+const broadcast = () => { io.to('staff').emit('state', { orders: db.orders, calls: db.calls }); io.emit('tick'); };
+
+// Public
+app.get('/healthz', (req, res) => res.send('ok'));
+
+app.get('/api/info', (req, res) =>
+  res.json({ restaurant: db.restaurant, tables: db.tables, menu: db.menu.filter(m => m.available) }));
+
+app.post('/api/order', (req, res) => {
+  const table = Number(req.body.table);
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  if (!validTable(table)) return res.status(400).json({ error: 'Invalid table' });
+  const lines = items.map(i => {
+    const m = db.menu.find(x => x.id === Number(i.id) && x.available);
+    const qty = Math.min(Math.max(parseInt(i.qty) || 0, 0), 50);
+    return m && qty ? { id: m.id, name: m.name, price: m.price, qty } : null;
+  }).filter(Boolean);
+  if (!lines.length) return res.status(400).json({ error: 'Cart is empty' });
+  const note = String(req.body.note || '').slice(0, 200);
+  const order = {
+    id: db.nextOrder++, table, lines, note,
+    total: lines.reduce((s, l) => s + l.price * l.qty, 0),
+    status: 'new', paid: false, at: Date.now()
+  };
+  db.orders.push(order); save(); broadcast();
+  io.to('staff').emit('alert', { kind: 'order', table, text: `New order #${order.id}` });
+  res.json(order);
+});
+
+app.post('/api/call', (req, res) => {
+  const table = Number(req.body.table);
+  const kind = ['waiter', 'water', 'bill'].includes(req.body.kind) ? req.body.kind : 'waiter';
+  if (!validTable(table)) return res.status(400).json({ error: 'Invalid table' });
+  const method = kind === 'bill' ? (req.body.method === 'qr' ? 'qr' : 'cash') : undefined;
+  const open = db.calls.find(c => c.table === table && c.kind === kind && !c.done);
+  if (open) {
+    if (method && open.method !== method) { open.method = method; save(); broadcast(); }
+    return res.json({ ok: true, duplicate: true });
+  }
+  const call = { id: db.nextCall++, table, kind, method, done: false, at: Date.now() };
+  db.calls.push(call); save(); broadcast();
+  io.to('staff').emit('alert', { kind, table, text: `Table ${table}: ${kind}${method ? ' (' + method + ')' : ''}` });
+  res.json(call);
+});
+
+app.get('/api/table/:t', (req, res) => {
+  const t = Number(req.params.t);
+  res.json(db.orders.filter(o => o.table === t && !o.paid));
+});
+
+// Kitchen (kitchen PIN or owner PIN)
+app.get('/api/state', needStaff, (req, res) => res.json({ orders: db.orders, calls: db.calls }));
+
+app.post('/api/order/:id/status', needStaff, (req, res) => {
+  const o = db.orders.find(x => x.id === Number(req.params.id));
+  const s = req.body.status;
+  if (!o || !['new', 'cooking', 'ready', 'served'].includes(s)) return res.status(400).end();
+  o.status = s; o.by = o.by || {}; o.by[s] = who(req) || o.by[s]; save(); broadcast();
+  if (s === 'ready') io.to('staff').emit('alert', { kind: 'ready', table: o.table, text: `Order #${o.id} ready for table ${o.table}` });
+  res.json(o);
+});
+
+app.post('/api/call/:id/done', needStaff, (req, res) => {
+  const c = db.calls.find(x => x.id === Number(req.params.id));
+  if (!c) return res.status(404).end();
+  c.done = true; c.doneBy = who(req); save(); broadcast(); res.json(c);
+});
+
+// Owner
+app.get('/api/owner', needPin, (req, res) => res.json({ ...db, payImage: undefined, publicUrl: publicBase(req) }));
+
+app.post('/api/owner/settings', needPin, (req, res) => {
+  if (req.body.restaurant) db.restaurant = String(req.body.restaurant).slice(0, 60);
+  const t = parseInt(req.body.tables);
+  if (t >= 1 && t <= 200) {
+    if (t < db.tables && db.orders.some(o => !o.paid && o.table > t))
+      return res.status(400).json({ error: 'That table still has an unpaid bill' });
+    db.tables = t;
+  }
+  save(); res.json({ ok: true });
+});
+
+app.post('/api/owner/menu', needPin, (req, res) => {
+  const { id, name, price, category, available } = req.body;
+  if (id) {
+    const m = db.menu.find(x => x.id === Number(id));
+    if (!m) return res.status(404).end();
+    if (name !== undefined) m.name = String(name).slice(0, 60);
+    if (price !== undefined) m.price = Math.max(0, Number(price) || 0);
+    if (category !== undefined) m.category = String(category).slice(0, 30);
+    if (available !== undefined) m.available = !!available;
+  } else {
+    if (!name) return res.status(400).json({ error: 'Name needed' });
+    db.menu.push({
+      id: Math.max(0, ...db.menu.map(m => m.id)) + 1,
+      name: String(name).slice(0, 60), price: Math.max(0, Number(price) || 0),
+      category: String(category || 'Other').slice(0, 30), available: true
+    });
+  }
+  save(); res.json(db.menu);
+});
+
+const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+app.post('/api/owner/expense', needPin, (req, res) => {
+  const amount = Math.round(Number(req.body.amount) * 100) / 100;
+  const desc = String(req.body.desc || '').trim().slice(0, 100);
+  if (!isDate(req.body.date) || !(amount > 0) || !desc) return res.status(400).json({ error: 'Date, description and an amount above 0 are needed' });
+  db.expenses.push({ id: db.nextExpense++, date: req.body.date, desc, category: String(req.body.category || 'Other').trim().slice(0, 30) || 'Other', amount, by: who(req), at: Date.now() });
+  save(); res.json({ ok: true });
+});
+app.delete('/api/owner/expense/:id', needPin, (req, res) => {
+  db.expenses = db.expenses.filter(e => e.id !== Number(req.params.id));
+  save(); res.json({ ok: true });
+});
+
+app.delete('/api/owner/menu/:id', needPin, (req, res) => {
+  db.menu = db.menu.filter(m => m.id !== Number(req.params.id));
+  save(); res.json(db.menu);
+});
+
+app.post('/api/owner/pay/:table', needPin, (req, res) => {
+  const t = Number(req.params.table);
+  const method = ['qr', 'cash'].includes(req.body.method) ? req.body.method : 'cash';
+  db.orders.forEach(o => { if (o.table === t && !o.paid) { o.paid = true; o.method = method; o.paidAt = Date.now(); o.paidBy = who(req); } });
+  db.calls.forEach(c => { if (c.table === t && c.kind === 'bill') c.done = true; });
+  save(); broadcast(); res.json({ ok: true });
+});
+
+// Payment QR shown to customers who choose QR: the owner's uploaded image, or the Fonepay QR redrawn cleanly
+app.get('/payqr.png', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const m = /^data:(image\/(png|jpeg|webp));base64,(.+)$/.exec(db.payImage || '');
+  if (m) return res.type(m[1]).send(Buffer.from(m[3], 'base64'));
+  res.type('png').send(await QRCode.toBuffer(db.payQr, { width: 600, margin: 2, errorCorrectionLevel: 'M' }));
+});
+
+app.get('/api/owner/export.xlsx', needPin, async (req, res) => {
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', `attachment; filename="breakroom-records.xlsx"`);
+  await records.build(db).xlsx.write(res); res.end();
+});
+
+app.post('/api/owner/payqr', needPin, (req, res) => {
+  const img = req.body.image;
+  if (img === null) delete db.payImage;
+  else if (typeof img === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(img) && img.length < 3e6) db.payImage = img;
+  else return res.status(400).json({ error: 'Use a PNG or JPG image' });
+  save(); res.json({ ok: true });
+});
+
+app.get('/qr/:t.png', async (req, res) => {
+  const base = publicBase(req);
+  const url = `${base}/menu.html?table=${Number(req.params.t)}`;
+  res.type('png').send(await QRCode.toBuffer(url, { width: 400, margin: 2 }));
+});
+
+store.load(DATA).then(loaded => {
+prepare(loaded); save();
+server.listen(PORT, () => {
+  console.log(`QR ordering running on http://localhost:${PORT}`);
+  console.log(`Phones and QR codes use http://${lanIp()}:${PORT}`);
+  console.log(`Owner PIN: ${OWNER_PIN}, kitchen PIN: ${KITCHEN_PIN}`);
+});
+}).catch(e => { console.error('Could not load data:', e.message); process.exit(1); });
