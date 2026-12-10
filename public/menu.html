@@ -2,13 +2,7 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Menu · The Breakroom</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1 id="rname">The Breakroom</h1><button id="who" class="pill cooking" style="min-height:32px;cursor:pointer" onclick="askName()" hidden></button></header>
-<div id="welcome" class="sheet" style="align-items:center" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="wh">
-  <h3 class="cat first" id="wh" style="margin:0 0 4px">Welcome</h3>
-  <p class="muted" style="margin:0 0 16px">What's your name? Staff use it to bring your order to you.</p>
-  <form onsubmit="event.preventDefault();saveName()"><input id="wname" maxlength="40" autocomplete="given-name" placeholder="Your name" required>
-  <button class="primary" style="width:100%;margin-top:12px">See the menu</button></form>
-</div></div>
+<header><h1 id="rname">The Breakroom</h1></header>
 <main style="padding-bottom:100px">
   <div class="card row" style="flex-wrap:wrap">
     <span>Need something?</span>
@@ -30,7 +24,8 @@
 </div></div>
 <div id="review" class="sheet" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="rh">
   <div class="row"><h3 class="cat first" id="rh" style="margin:0">Your order</h3><button class="icon" onclick="closeReview()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-  <p class="muted" style="margin:8px 0 0">Ordering as <b id="rname2"></b> · <a href="#" style="text-decoration:underline" onclick="event.preventDefault();closeReview();askName()">change</a></p>
+  <label for="cname" style="display:block;margin:16px 0 4px;font-weight:500">Your name <span class="muted">(required)</span></label>
+  <input id="cname" maxlength="40" autocomplete="given-name" placeholder="So staff know whose order it is">
   <div id="rlines"></div>
   <label for="note" style="display:block;margin:16px 0 4px;font-weight:500">Note for the kitchen</label>
   <textarea id="note" rows="2" maxlength="200" placeholder="Optional, e.g. less spicy, no onion, extra sauce"></textarea>
@@ -45,21 +40,13 @@ let guest = localStorage.getItem('guestId');
 if (!guest) { guest = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-4); localStorage.setItem('guestId', guest); }
 let cname = (localStorage.getItem('custName') || '').trim();
 const table = guest;
-function showName() { const w = document.getElementById('who'); w.hidden = !cname; w.textContent = cname; w.setAttribute('aria-label', 'Ordering as ' + cname + ', tap to change'); }
-function askName() { document.getElementById('wname').value = cname; document.getElementById('welcome').hidden = false; setTimeout(() => document.getElementById('wname').focus(), 50); }
-function saveName() {
-  const v = document.getElementById('wname').value.replace(/\s+/g, ' ').trim();
-  if (!v) return document.getElementById('wname').focus();
-  cname = v.slice(0, 40); localStorage.setItem('custName', cname); showName();
-  document.getElementById('welcome').hidden = true;
-}
+
 const cart = {}; let menu = [];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); };
 const slug = c => 'c-' + c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 async function load() {
   if (location.search) history.replaceState(null, '', '/menu');
-  showName(); if (!cname) askName();
   const info = await (await fetch('/api/info')).json();
   document.getElementById('rname').textContent = info.restaurant;
   menu = info.menu;
@@ -85,8 +72,7 @@ function place() {
   document.getElementById('rlines').innerHTML = ms.map(m => `<div class="line"><div style="flex:1"><div class="row"><span><b>${cart[m.id]}×</b> ${esc(m.name)}</span><span class="price muted">Rs ${(cart[m.id] * m.price).toLocaleString()}</span></div>
     <input maxlength="100" placeholder="Note for this item (optional)" aria-label="Note for ${esc(m.name)}" value="${esc(lineNotes[m.id] || '')}" oninput="lineNotes[${m.id}]=this.value"></div></div>`).join('');
   document.getElementById('rtotal').textContent = 'Rs ' + ms.reduce((s, m) => s + cart[m.id] * m.price, 0).toLocaleString();
-  if (!cname) return askName();
-  document.getElementById('rname2').textContent = cname;
+  document.getElementById('cname').value = cname;
   document.getElementById('review').hidden = false;
 }
 const closeReview = () => document.getElementById('review').hidden = true;
@@ -95,8 +81,9 @@ async function send() {
   if (sending) return; sending = true;
   try {
     const items = inCart().map(m => ({ id: m.id, qty: cart[m.id], note: lineNotes[m.id] || '' }));
-    const noteEl = document.getElementById('note'), name = cname;
-    if (!name) { closeReview(); return askName(); }
+    const noteEl = document.getElementById('note'), nameEl = document.getElementById('cname'), name = nameEl.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) { toast('Please enter your name'); nameEl.focus(); return; }
+    cname = name; localStorage.setItem('custName', name);
     const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest, name, items, note: noteEl.value }) });
     if (!r.ok) return toast((await r.json()).error || 'Order failed');
     for (const k in cart) delete cart[k]; for (const k in lineNotes) delete lineNotes[k];
@@ -105,8 +92,7 @@ async function send() {
   } finally { sending = false; }
 }
 async function call(kind) {
-  if (!cname) return askName();
-  await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest, name: cname, kind }) });
+  await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest, name: cname || 'Guest', kind }) });
   toast(kind === 'bill' ? 'Bill requested' : 'Staff notified');
 }
 let tableTotal = 0;
@@ -118,7 +104,7 @@ async function askBill() {
   document.getElementById('sheet').hidden = false;
 }
 async function pay(method) {
-  await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest, name: cname, kind: 'bill', method }) });
+  await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest, name: cname || 'Guest', kind: 'bill', method }) });
   document.getElementById('choose').hidden = true;
   document.getElementById(method === 'qr' ? 'qrpay' : 'cashpay').hidden = false;
 }
