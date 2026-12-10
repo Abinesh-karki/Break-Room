@@ -32,8 +32,8 @@ function draw(st) {
   document.getElementById('list').innerHTML = live.map(o => `<div class="card">
     <div class="row"><b>Table ${o.table} · #${o.id}</b><span class="pill ${o.status}">${o.status}</span></div>
     <div class="muted">${mins(o.at)} min ago</div>
-    <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}</li>`).join('')}</ul>
-    ${o.note ? `<div class="muted">Note: ${esc(o.note)}</div>` : ''}
+    <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}${l.note ? `<div class="lnote">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
+    ${o.note ? `<div class="knote"><b>Customer note</b><br>${esc(o.note)}</div>` : ''}
     <button class="${next[o.status][2]}" style="width:100%;margin-top:12px" onclick="setS(${o.id},'${next[o.status][0]}')">${next[o.status][1]}</button></div>`).join('') || '<div class="card muted">No orders right now</div>';
   const open = st.calls.filter(c => !c.done);
   document.getElementById('callsWrap').style.display = open.length ? '' : 'none';

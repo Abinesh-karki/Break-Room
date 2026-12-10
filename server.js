@@ -111,10 +111,11 @@ app.post('/api/order', (req, res) => {
   const lines = items.map(i => {
     const m = db.menu.find(x => x.id === Number(i.id) && x.available);
     const qty = Math.min(Math.max(parseInt(i.qty) || 0, 0), 50);
-    return m && qty ? { id: m.id, name: m.name, price: m.price, qty } : null;
+    const note = String(i.note || '').trim().slice(0, 100);
+    return m && qty ? { id: m.id, name: m.name, price: m.price, qty, ...(note && { note }) } : null;
   }).filter(Boolean);
   if (!lines.length) return res.status(400).json({ error: 'Cart is empty' });
-  const note = String(req.body.note || '').slice(0, 200);
+  const note = String(req.body.note || '').trim().slice(0, 200);
   const order = {
     id: db.nextOrder++, table, lines, note,
     total: lines.reduce((s, l) => s + l.price * l.qty, 0),

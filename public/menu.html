@@ -8,12 +8,9 @@
     <span>Need something?</span>
     <span class="row" style="flex-wrap:wrap;justify-content:flex-start"><button onclick="call('waiter')">Call staff</button><button onclick="call('water')">Water</button><button class="warn" onclick="askBill()">Ask for bill</button></span>
   </div>
+  <div id="mineWrap" hidden><h3 class="cat first">Your orders</h3><div id="mine"></div></div>
   <div class="chips" id="chips"></div>
   <div id="menu"></div>
-  <h3 class="cat">Note for the kitchen</h3>
-  <textarea id="note" rows="2" maxlength="200" placeholder="Optional, e.g. less spicy, no onion"></textarea>
-  <h3 class="cat">Your orders</h3>
-  <div id="mine" class="muted">No orders yet</div>
   <p class="muted">Prices in Rs (NPR)</p>
 </main>
 <div id="sheet" class="sheet" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="sh">
@@ -25,7 +22,15 @@
     <p class="muted" style="text-align:center">Scan with Fonepay or any banking app and pay the amount above. Then show the payment confirmation to staff.</p></div>
   <div id="cashpay" hidden><p>Staff will bring your bill to the table.</p></div>
 </div></div>
-<div id="cartbar"><span id="cartinfo">Cart empty</span><button class="primary" onclick="place()">Place order</button></div>
+<div id="review" class="sheet" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="rh">
+  <div class="row"><h3 class="cat first" id="rh" style="margin:0">Your order</h3><button class="icon" onclick="closeReview()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div id="rlines"></div>
+  <label for="note" style="display:block;margin:16px 0 4px;font-weight:500">Note for the kitchen</label>
+  <textarea id="note" rows="2" maxlength="200" placeholder="Optional, e.g. less spicy, no onion, extra sauce"></textarea>
+  <div class="row" style="margin:16px 0 12px"><span class="muted">Total</span><b id="rtotal" class="price" style="font-size:20px;font-weight:500"></b></div>
+  <button class="primary" style="width:100%" onclick="send()">Send to kitchen</button>
+</div></div>
+<div id="cartbar"><span id="cartinfo">Cart empty</span><button class="primary" onclick="place()">Review order</button></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const table = parseInt(new URLSearchParams(location.search).get('table'));
@@ -53,13 +58,29 @@ function render() {
   document.getElementById('cartinfo').textContent = n ? `${n} item${n > 1 ? 's' : ''} · Rs ${tot.toLocaleString()}` : 'Cart empty';
 }
 function chg(id, d) { cart[id] = Math.max(0, (cart[id] || 0) + d); render(); }
-async function place() {
-  const items = Object.entries(cart).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
-  if (!items.length) return toast('Add something first');
-  const noteEl = document.getElementById('note');
-  const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table, items, note: noteEl.value }) });
-  if (!r.ok) return toast((await r.json()).error || 'Order failed');
-  for (const k in cart) delete cart[k]; noteEl.value = ''; render(); mine(); toast('Order sent to the kitchen');
+const lineNotes = {};
+const inCart = () => menu.filter(m => cart[m.id] > 0);
+function place() {
+  const ms = inCart();
+  if (!ms.length) return toast('Add something first');
+  document.getElementById('rlines').innerHTML = ms.map(m => `<div class="line"><div style="flex:1"><div class="row"><span><b>${cart[m.id]}×</b> ${esc(m.name)}</span><span class="price muted">Rs ${(cart[m.id] * m.price).toLocaleString()}</span></div>
+    <input maxlength="100" placeholder="Note for this item (optional)" aria-label="Note for ${esc(m.name)}" value="${esc(lineNotes[m.id] || '')}" oninput="lineNotes[${m.id}]=this.value"></div></div>`).join('');
+  document.getElementById('rtotal').textContent = 'Rs ' + ms.reduce((s, m) => s + cart[m.id] * m.price, 0).toLocaleString();
+  document.getElementById('review').hidden = false;
+}
+const closeReview = () => document.getElementById('review').hidden = true;
+let sending = false;
+async function send() {
+  if (sending) return; sending = true;
+  try {
+    const items = inCart().map(m => ({ id: m.id, qty: cart[m.id], note: lineNotes[m.id] || '' }));
+    const noteEl = document.getElementById('note');
+    const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table, items, note: noteEl.value }) });
+    if (!r.ok) return toast((await r.json()).error || 'Order failed');
+    for (const k in cart) delete cart[k]; for (const k in lineNotes) delete lineNotes[k];
+    noteEl.value = ''; closeReview(); render(); await mine(); toast('Order sent to the kitchen');
+    document.getElementById('mineWrap').scrollIntoView({ behavior: 'smooth' });
+  } finally { sending = false; }
 }
 async function call(kind) {
   await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table, kind }) });
@@ -78,13 +99,24 @@ async function pay(method) {
   document.getElementById('choose').hidden = true;
   document.getElementById(method === 'qr' ? 'qrpay' : 'cashpay').hidden = false;
 }
+const STEPS = ['new', 'cooking', 'ready', 'served'];
+const LABEL = { new: 'Received', cooking: 'Cooking now', ready: 'Ready, coming to you', served: 'Served' };
+const NOTICE = { cooking: 'is being cooked', ready: 'is ready and on its way', served: 'has been served' };
+let seen = null;
 async function mine() {
   const os = await (await fetch('/api/table/' + table)).json();
   const total = os.reduce((s, o) => s + o.total, 0); tableTotal = total;
-  document.getElementById('mine').innerHTML = os.length ? os.map(o => `<div class="card"><div class="row"><b>#${o.id}</b><span class="pill ${o.status}">${o.status}</span></div>
-    <div class="muted">${o.lines.map(l => `${l.qty}× ${esc(l.name)}`).join(', ')}</div></div>`).join('') + `<div class="card row"><b>Running total</b><b>Rs ${total.toLocaleString()}</b></div>` : 'No orders yet';
+  if (seen) for (const o of os) if (seen[o.id] && seen[o.id] !== o.status && NOTICE[o.status]) { toast(`Order #${o.id} ${NOTICE[o.status]}`); navigator.vibrate && navigator.vibrate(150); }
+  seen = Object.fromEntries(os.map(o => [o.id, o.status]));
+  document.getElementById('mineWrap').hidden = !os.length;
+  document.getElementById('mine').innerHTML = os.slice().reverse().map(o => { const k = STEPS.indexOf(o.status); return `<div class="card"><div class="row"><b>Order #${o.id}</b><span class="pill ${o.status}">${LABEL[o.status] || o.status}</span></div>
+    <div class="steps" aria-hidden="true">${STEPS.map((s, i) => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="muted">${o.lines.map(l => `${l.qty}× ${esc(l.name)}${l.note ? ` (${esc(l.note)})` : ''}`).join(', ')}</div>
+    ${o.note ? `<div class="muted">Note: ${esc(o.note)}</div>` : ''}</div>`; }).join('') + `<div class="card row"><b>Running total</b><b class="price">Rs ${total.toLocaleString()}</b></div>`;
 }
 io().on('tick', () => table && mine());
+setInterval(() => table && !document.hidden && mine(), 15000);
+document.addEventListener('visibilitychange', () => table && !document.hidden && mine());
 load();
 </script>
 </body></html>
