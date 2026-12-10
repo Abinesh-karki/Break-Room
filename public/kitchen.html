@@ -8,7 +8,7 @@
     <p><b>Your name</b></p><input id="sname" list="kstaff" autocomplete="off" placeholder="Pick or type a name" maxlength="40"><datalist id="kstaff"><option>Panchalal</option></datalist><p><b>Kitchen PIN</b></p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p id="err" class="muted"></p><button class="primary" style="width:100%">Open kitchen</button>
   </form>
   <div id="app" style="display:none">
-  <div id="callsWrap"><h3 class="cat">Table requests</h3><div class="grid" id="calls"></div></div>
+  <div id="callsWrap"><h3 class="cat">Requests</h3><div class="grid" id="calls"></div></div>
   <h3 class="cat">Orders</h3>
   <div class="grid" id="list"></div>
   </div>
@@ -16,7 +16,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const next = { new: ['cooking', 'Start cooking', 'warn'], cooking: ['ready', 'Mark ready', 'ok'], ready: ['served', 'Served to table', 'primary'] };
+const next = { new: ['cooking', 'Start cooking', 'warn'], cooking: ['ready', 'Mark ready', 'ok'], ready: ['served', 'Served', 'primary'] };
 const label = { waiter: 'Needs help', water: 'Water', bill: 'Bill' };
 const callLabel = c => c.kind === 'bill' ? (c.method === 'qr' ? 'Bill · paying by QR' : 'Bill · paying cash') : label[c.kind];
 let ctx = null;
@@ -39,14 +39,14 @@ function draw(st) {
   const live = st.orders.filter(o => o.status in order).sort((a, b) => order[a.status] - order[b.status] || a.at - b.at);
   document.getElementById('count').textContent = live.length + ' active';
   document.getElementById('list').innerHTML = live.map(o => `<div class="card">
-    <div class="row"><span><b>Table ${o.table} · #${o.id}</b>${o.name ? `<div style="font-size:17px;font-weight:600">${esc(o.name)}</div>` : ''}</span><span class="pill ${o.status}">${o.status}</span></div>
+    <div class="row"><span><span style="font-size:18px;font-weight:600">${esc(o.name || 'Guest')}</span> <span class="muted">#${o.id}</span></span><span class="pill ${o.status}">${o.status}</span></div>
     <div class="muted">${mins(o.at)} min ago</div>
     <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}${l.note ? `<div class="lnote">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
     ${o.note ? `<div class="knote"><b>Customer note</b><br>${esc(o.note)}</div>` : ''}
     <button class="${next[o.status][2]}" style="width:100%;margin-top:12px" onclick="setS(${o.id},'${next[o.status][0]}')">${next[o.status][1]}</button></div>`).join('') || '<div class="card muted">No orders right now</div>';
   const open = st.calls.filter(c => !c.done);
   document.getElementById('callsWrap').style.display = open.length ? '' : 'none';
-  document.getElementById('calls').innerHTML = open.map(c => `<div class="card row"><div><b>Table ${c.table}</b> <span class="pill ${c.kind === 'bill' ? 'cooking' : 'new'}">${callLabel(c)}</span><div class="muted">${mins(c.at)} min ago</div></div>
+  document.getElementById('calls').innerHTML = open.map(c => `<div class="card row"><div><b>${esc(c.name || 'Guest')}</b> <span class="pill ${c.kind === 'bill' ? 'cooking' : 'new'}">${callLabel(c)}</span><div class="muted">${mins(c.at)} min ago</div></div>
     <button class="ok" onclick="done(${c.id})">Done</button></div>`).join('');
 }
 let pin = sessionStorage.getItem('kpin') || '';

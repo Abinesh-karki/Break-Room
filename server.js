@@ -38,6 +38,9 @@ if (db.restaurant === 'My Restaurant' && db.menu.some(m => m.name === 'Dal Bhat 
   Object.assign(db, { restaurant: 'The Breakroom', menu: structuredClone(defaults.menu), orders: [], calls: [], nextOrder: 1, nextCall: 1 });
 }
 if (!db.expenses) { db.expenses = []; db.nextExpense = 1; }
+// Customers are now identified by name (plus a private id per phone) instead of a table number.
+// Older table orders and requests get a guest id from their table so open bills still group together.
+for (const x of [...db.orders, ...db.calls]) if (!x.guest) { x.guest = 't' + (x.table || 0); if (!x.name) x.name = 'Table ' + (x.table || '?'); }
 // Fill in prices that were missing in data.json once breakroom-menu.json has them
 for (const seed of defaults.menu) {
   const m = db.menu.find(x => x.id === seed.id && x.name === seed.name);
@@ -86,7 +89,9 @@ const publicBase = req => {
   return /^(localhost|127\.)/.test(host) ? `http://${lanIp()}:${PORT}` : `${req.protocol}://${host}`;
 };
 const who = req => { try { return decodeURIComponent(req.get('x-staff') || '').trim().slice(0, 40); } catch (e) { return ''; } };
-const validTable = t => Number.isInteger(t) && t >= 1 && t <= db.tables;
+// Each phone keeps a random guest id, so two customers with the same name are still kept apart
+const validGuest = g => typeof g === 'string' && /^[a-z0-9]{6,24}$/i.test(g);
+const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const needPin = (req, res, next) =>
   req.get('x-pin') === OWNER_PIN ? next() : res.status(401).json({ error: 'Wrong PIN' });
 const needStaff = (req, res, next) =>
@@ -102,12 +107,13 @@ const broadcast = () => { io.to('staff').emit('state', { orders: db.orders, call
 app.get('/healthz', (req, res) => res.send('ok'));
 
 app.get('/api/info', (req, res) =>
-  res.json({ restaurant: db.restaurant, tables: db.tables, menu: db.menu.filter(m => m.available) }));
+  res.json({ restaurant: db.restaurant, menu: db.menu.filter(m => m.available) }));
 
 app.post('/api/order', (req, res) => {
-  const table = Number(req.body.table);
+  const guest = req.body.guest, name = cleanName(req.body.name);
   const items = Array.isArray(req.body.items) ? req.body.items : [];
-  if (!validTable(table)) return res.status(400).json({ error: 'Invalid table' });
+  if (!validGuest(guest)) return res.status(400).json({ error: 'Please reload the page' });
+  if (!name) return res.status(400).json({ error: 'Please enter your name' });
   const lines = items.map(i => {
     const m = db.menu.find(x => x.id === Number(i.id) && x.available);
     const qty = Math.min(Math.max(parseInt(i.qty) || 0, 0), 50);
@@ -116,37 +122,35 @@ app.post('/api/order', (req, res) => {
   }).filter(Boolean);
   if (!lines.length) return res.status(400).json({ error: 'Cart is empty' });
   const note = String(req.body.note || '').trim().slice(0, 200);
-  const name = String(req.body.name || '').trim().slice(0, 40);
-  if (!name) return res.status(400).json({ error: 'Please enter your name' });
   const order = {
-    id: db.nextOrder++, table, name, lines, note,
+    id: db.nextOrder++, guest, name, lines, note,
     total: lines.reduce((s, l) => s + l.price * l.qty, 0),
     status: 'new', paid: false, at: Date.now()
   };
   db.orders.push(order); save(); broadcast();
-  io.to('staff').emit('alert', { kind: 'order', table, text: `New order #${order.id}` });
+  io.to('staff').emit('alert', { kind: 'order', text: `New order #${order.id} from ${name}` });
   res.json(order);
 });
 
 app.post('/api/call', (req, res) => {
-  const table = Number(req.body.table);
+  const guest = req.body.guest, name = cleanName(req.body.name);
   const kind = ['waiter', 'water', 'bill'].includes(req.body.kind) ? req.body.kind : 'waiter';
-  if (!validTable(table)) return res.status(400).json({ error: 'Invalid table' });
+  if (!validGuest(guest) || !name) return res.status(400).json({ error: 'Please enter your name' });
   const method = kind === 'bill' ? (req.body.method === 'qr' ? 'qr' : 'cash') : undefined;
-  const open = db.calls.find(c => c.table === table && c.kind === kind && !c.done);
+  const open = db.calls.find(c => c.guest === guest && c.kind === kind && !c.done);
   if (open) {
     if (method && open.method !== method) { open.method = method; save(); broadcast(); }
     return res.json({ ok: true, duplicate: true });
   }
-  const call = { id: db.nextCall++, table, kind, method, done: false, at: Date.now() };
+  const call = { id: db.nextCall++, guest, name, kind, method, done: false, at: Date.now() };
   db.calls.push(call); save(); broadcast();
-  io.to('staff').emit('alert', { kind, table, text: `Table ${table}: ${kind}${method ? ' (' + method + ')' : ''}` });
+  io.to('staff').emit('alert', { kind, text: `${name}: ${kind}${method ? ' (' + method + ')' : ''}` });
   res.json(call);
 });
 
-app.get('/api/table/:t', (req, res) => {
-  const t = Number(req.params.t);
-  res.json(db.orders.filter(o => o.table === t && !o.paid));
+app.get('/api/guest/:g', (req, res) => {
+  const g = req.params.g;
+  res.json(validGuest(g) ? db.orders.filter(o => o.guest === g && !o.paid) : []);
 });
 
 // Kitchen (kitchen PIN or owner PIN)
@@ -157,7 +161,7 @@ app.post('/api/order/:id/status', needStaff, (req, res) => {
   const s = req.body.status;
   if (!o || !['new', 'cooking', 'ready', 'served'].includes(s)) return res.status(400).end();
   o.status = s; o.by = o.by || {}; o.by[s] = who(req) || o.by[s]; save(); broadcast();
-  if (s === 'ready') io.to('staff').emit('alert', { kind: 'ready', table: o.table, text: `Order #${o.id} ready for table ${o.table}` });
+  if (s === 'ready') io.to('staff').emit('alert', { kind: 'ready', text: `Order #${o.id} for ${o.name} is ready` });
   res.json(o);
 });
 
@@ -197,12 +201,6 @@ app.get('/api/owner/storage', needPin, async (req, res) => {
 
 app.post('/api/owner/settings', needPin, (req, res) => {
   if (req.body.restaurant) db.restaurant = String(req.body.restaurant).slice(0, 60);
-  const t = parseInt(req.body.tables);
-  if (t >= 1 && t <= 200) {
-    if (t < db.tables && db.orders.some(o => !o.paid && o.table > t))
-      return res.status(400).json({ error: 'That table still has an unpaid bill' });
-    db.tables = t;
-  }
   save(); res.json({ ok: true });
 });
 
@@ -244,11 +242,11 @@ app.delete('/api/owner/menu/:id', needPin, (req, res) => {
   save(); res.json(db.menu);
 });
 
-app.post('/api/owner/pay/:table', needPin, (req, res) => {
-  const t = Number(req.params.table);
+app.post('/api/owner/pay/:guest', needPin, (req, res) => {
+  const t = req.params.guest;
   const method = ['qr', 'cash'].includes(req.body.method) ? req.body.method : 'cash';
-  db.orders.forEach(o => { if (o.table === t && !o.paid) { o.paid = true; o.method = method; o.paidAt = Date.now(); o.paidBy = who(req); } });
-  db.calls.forEach(c => { if (c.table === t && c.kind === 'bill') c.done = true; });
+  db.orders.forEach(o => { if (o.guest === t && !o.paid) { o.paid = true; o.method = method; o.paidAt = Date.now(); o.paidBy = who(req); } });
+  db.calls.forEach(c => { if (c.guest === t && c.kind === 'bill') c.done = true; });
   save(); broadcast(); res.json({ ok: true });
 });
 
@@ -274,9 +272,9 @@ app.post('/api/owner/payqr', needPin, (req, res) => {
   save(); res.json({ ok: true });
 });
 
-app.get('/qr/:t.png', async (req, res) => {
-  const base = publicBase(req);
-  const url = `${base}/menu?table=${Number(req.params.t)}`;
+// One QR code for the whole cafe. Old per-table QR links still give the same code.
+app.get(['/qr.png', '/qr/:t.png'], async (req, res) => {
+  const url = `${publicBase(req)}/menu`;
   res.type('png').send(await QRCode.toBuffer(url, { width: 400, margin: 2 }));
 });
 

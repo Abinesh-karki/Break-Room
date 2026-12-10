@@ -2,7 +2,7 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Owner · The Breakroom</title><link rel="stylesheet" href="style.css"><style>@media print{header,#dash,#menu,#qr>.card:first-child{display:none!important}body,main{background:#fff;color:#000}#qrs{grid-template-columns:repeat(3,1fr)}#qrs .card{background:#fff;color:#000;border:1px dashed #999;break-inside:avoid}#qrs .muted{color:#333}.noprint,#qerr{display:none!important}}</style></head>
 <body>
-<header><h1>Owner</h1><span id="who"></span><span class="tabs"><button class="on" onclick="tab('dash',this)">Overview</button><button onclick="tab('exp',this)">Expenses</button><button onclick="tab('menu',this)">Menu</button><button onclick="tab('qr',this)">QR codes</button><button class="primary" onclick="exportXlsx()">Export to Excel</button></span></header>
+<header><h1>Owner</h1><span id="who"></span><span class="tabs"><button class="on" onclick="tab('dash',this)">Overview</button><button onclick="tab('exp',this)">Expenses</button><button onclick="tab('menu',this)">Menu</button><button onclick="tab('qr',this)">QR code</button><button class="primary" onclick="exportXlsx()">Export to Excel</button></span></header>
 <main>
   <div id="login" class="card" style="max-width:360px;margin:40px auto"><p><b>Who is this?</b></p><select id="sname"><option value="">Choose owner</option><option>Brabim</option><option>Sushant</option></select><p><b>Owner PIN</b></p><input id="pin" type="password"><p id="err" class="muted"></p><button class="primary" onclick="login()">Open</button></div>
   <div id="app" style="display:none">
@@ -19,10 +19,10 @@
       <div class="stats">
         <div class="stat"><span class="muted">Today's sales</span><b id="sales"></b></div>
         <div class="stat"><span class="muted">Orders today</span><b id="nord"></b></div>
-        <div class="stat"><span class="muted">Active tables</span><b id="active"></b></div>
+        <div class="stat"><span class="muted">Open bills</span><b id="active"></b></div>
         <div class="stat"><span class="muted">Unpaid</span><b id="unpaid"></b></div>
       </div>
-      <div class="card"><h3>Open tables</h3><div id="tables"></div></div>
+      <div class="card"><h3>Open bills</h3><div id="tables"></div></div>
       <div class="card"><h3>Top items today</h3><table id="top"></table></div>
       <div class="card"><h3>Recent orders</h3><div class="scroll"><table id="recent"></table></div></div>
     </section>
@@ -40,10 +40,10 @@
   <div class="row" style="flex-wrap:wrap;justify-content:flex-start"><label for="arcm">Remove records before</label><input id="arcm" type="month" style="width:auto"><button class="danger" onclick="archive()">Download Excel and archive</button></div>
   <p id="arcmsg" class="muted"></p></div>
 <div class="card"><h3>Start fresh</h3>
-  <p class="muted">Removes every order, request and expense, for example after testing. Order numbers start again from 1. The menu, prices, tables and payment QR stay. An Excel copy of everything is downloaded first.</p>
+  <p class="muted">Removes every order, request and expense, for example after testing. Order numbers start again from 1. The menu, prices and payment QR stay. An Excel copy of everything is downloaded first.</p>
   <button class="danger" onclick="resetAll()">Clear all records</button>
   <p id="rstmsg" class="muted"></p></div>
-<div class="card"><h3>Settings</h3><div class="row"><input id="rn" placeholder="Restaurant name"><input id="tn" type="number" placeholder="Tables"><button onclick="saveSet()">Save</button></div></div>
+<div class="card"><h3>Settings</h3><div class="row"><input id="rn" placeholder="Restaurant name"><button onclick="saveSet()">Save</button></div></div>
     </section>
     <section id="exp" style="display:none">
       <form class="card" onsubmit="event.preventDefault();addExp()"><h3>Add expense</h3>
@@ -60,7 +60,7 @@
         <div id="ecat" class="muted" style="margin-bottom:8px"></div>
         <div class="scroll"><table id="et"></table></div></div>
     </section>
-    <section id="qr" style="display:none"><div class="card row" style="flex-wrap:wrap"><span class="muted">Print these and stick one on each table. They open <b id="purl"></b></span><span class="row" style="flex-wrap:wrap;justify-content:flex-start"><button class="ok" onclick="addTable()">+ Add table</button><button onclick="removeTable()">Remove last table</button><button class="primary" onclick="window.print()">Print all</button></span></div><p id="qerr" class="muted"></p><div class="grid" id="qrs"></div></section>
+    <section id="qr" style="display:none"><div class="card row" style="flex-wrap:wrap"><span class="muted">One QR code for the whole cafe. Print it and put copies on the tables and counter. It opens <b id="purl"></b>, asks the customer's name, then shows the menu.</span><button class="primary" onclick="window.print()">Print</button></div><p id="qerr" class="muted"></p><div id="qrs"></div></section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
@@ -105,21 +105,25 @@ function draw() {
   const bycat = {}; list.forEach(e => bycat[e.category] = (bycat[e.category] || 0) + e.amount);
   document.getElementById('ecat').textContent = Object.entries(bycat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c}: ${rs(v)}`).join('   ·   ');
   document.getElementById('et').innerHTML = list.length ? '<tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th><th>Entered by</th><th></th></tr>' + list.map(e => `<tr><td style="white-space:nowrap">${esc(e.date)}</td><td>${esc(e.desc)}</td><td>${esc(e.category)}</td><td style="text-align:right;white-space:nowrap">${rs(e.amount)}</td><td>${esc(e.by || '')}</td><td><button class="danger" onclick="delExp(${e.id})">Delete</button></td></tr>`).join('') : '<tr><td class="muted">No expenses for this month yet</td></tr>';
-  const tabs = [...new Set(unpaid.map(o => o.table))].sort((a, b) => a - b);
-  document.getElementById('active').textContent = tabs.length + ' / ' + db.tables;
+  // Open bills are grouped by customer (name + their phone's id). Same names get a short code so they can be told apart
+  const guests = [...new Set(unpaid.map(o => o.guest))];
+  const nm = g => (unpaid.find(o => o.guest === g) || {}).name || 'Guest';
+  const dup = n => guests.filter(g => nm(g) === n).length > 1;
+  const tag = g => esc(nm(g)) + (dup(nm(g)) ? ` <span class="muted">(${esc(String(g).slice(-3).toUpperCase())})</span>` : '');
+  document.getElementById('active').textContent = guests.length;
   document.getElementById('unpaid').textContent = 'Rs ' + unpaid.reduce((s, o) => s + o.total, 0).toLocaleString();
-  document.getElementById('tables').innerHTML = tabs.map(t => { const tot = unpaid.filter(o => o.table === t).reduce((s, o) => s + o.total, 0); const names = [...new Set(unpaid.filter(o => o.table === t && o.name).map(o => o.name))].join(', ');
-    const bill = db.calls.find(c => c.table === t && c.kind === 'bill' && !c.done);
-    return `<div class="row" style="padding:8px 0;flex-wrap:wrap"><span>Table ${t}${names ? ` · <b>${esc(names)}</b>` : ''} · Rs ${tot.toLocaleString()} ${bill ? `<span class="pill new">Wants bill · ${bill.method === 'qr' ? 'QR' : 'Cash'}</span>` : ''}</span><span class="row"><button class="${bill && bill.method === 'qr' ? 'ok' : ''}" onclick="pay(${t},'qr')">Paid QR</button><button class="${bill && bill.method !== 'qr' ? 'ok' : ''}" onclick="pay(${t},'cash')">Paid cash</button></span></div>`; }).join('') || '<span class="muted">No open tables</span>';
+  document.getElementById('tables').innerHTML = guests.map(g => { const os = unpaid.filter(o => o.guest === g), tot = os.reduce((s, o) => s + o.total, 0);
+    const bill = db.calls.find(c => c.guest === g && c.kind === 'bill' && !c.done);
+    return `<div class="row" style="padding:8px 0;flex-wrap:wrap"><span><b>${tag(g)}</b> · Rs ${tot.toLocaleString()} <span class="muted">· ${os.length} order${os.length > 1 ? 's' : ''}</span> ${bill ? `<span class="pill new">Wants bill · ${bill.method === 'qr' ? 'QR' : 'Cash'}</span>` : ''}</span><span class="row"><button class="${bill && bill.method === 'qr' ? 'ok' : ''}" onclick="pay('${esc(g)}','qr')">Paid QR</button><button class="${bill && bill.method !== 'qr' ? 'ok' : ''}" onclick="pay('${esc(g)}','cash')">Paid cash</button></span></div>`; }).join('') || '<span class="muted">No open bills</span>';
   const cnt = {}; today.forEach(o => o.lines.forEach(l => cnt[l.name] = (cnt[l.name] || 0) + l.qty));
   document.getElementById('top').innerHTML = '<tr><th>Item</th><th>Qty</th></tr>' + Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, q]) => `<tr><td>${esc(n)}</td><td>${q}</td></tr>`).join('');
-  document.getElementById('recent').innerHTML = '<tr><th>#</th><th>Table</th><th>Name</th><th>Total</th><th>Status</th><th>Paid</th><th>Marked paid by</th></tr>' + db.orders.slice(-15).reverse().map(o => `<tr><td>${o.id}</td><td>${o.table}</td><td>${esc(o.name || '')}</td><td>Rs ${o.total.toLocaleString()}</td><td><span class="pill ${o.status}">${o.status}</span></td><td>${o.paid ? (o.method === 'qr' ? 'QR' : 'Cash') : 'No'}</td><td>${esc(o.paidBy || '')}</td></tr>`).join('');
+  document.getElementById('recent').innerHTML = '<tr><th>#</th><th>Name</th><th>Total</th><th>Status</th><th>Paid</th><th>Marked paid by</th></tr>' + db.orders.slice(-15).reverse().map(o => `<tr><td>${o.id}</td><td>${esc(o.name || '')}</td><td>Rs ${o.total.toLocaleString()}</td><td><span class="pill ${o.status}">${o.status}</span></td><td>${o.paid ? (o.method === 'qr' ? 'QR' : 'Cash') : 'No'}</td><td>${esc(o.paidBy || '')}</td></tr>`).join('');
   document.getElementById('mt').innerHTML = '<tr><th>Item</th><th>Price</th><th>Category</th><th>On menu</th><th></th></tr>' + db.menu.map(m => `<tr class="${m.available ? '' : 'off'}"><td>${esc(m.name)}${!m.price ? ' <span class="flag">price needed</span>' : ''}</td>
     <td><input type="number" value="${m.price}" style="width:90px" onchange="upd(${m.id},{price:this.value})"></td><td>${esc(m.category)}</td>
     <td><input type="checkbox" ${m.available ? 'checked' : ''} style="width:auto" onchange="upd(${m.id},{available:this.checked})"></td>
     <td><button class="danger" onclick="del(${m.id})">Remove</button></td></tr>`).join('');
-  document.getElementById('purl').textContent = db.publicUrl; showPay(); document.getElementById('rn').value = db.restaurant; document.getElementById('tn').value = db.tables;
-  document.getElementById('qrs').innerHTML = Array.from({ length: db.tables }, (_, i) => `<div class="card" style="text-align:center"><b>${esc(db.restaurant)}</b><img src="/qr/${i + 1}.png" style="width:100%"><b>Table ${i + 1}</b><div class="muted">Scan to order</div><a class="noprint muted" href="/qr/${i + 1}.png" download="breakroom-table-${i + 1}.png" style="text-decoration:underline">Save image</a></div>`).join('');
+  document.getElementById('purl').textContent = db.publicUrl; showPay(); document.getElementById('rn').value = db.restaurant;
+  document.getElementById('qrs').innerHTML = `<div class="card" style="text-align:center;max-width:360px;margin:0 auto"><div style="font:700 28px/1.1 Kalam,cursive">${esc(db.restaurant)}</div><img src="/qr.png" alt="Menu QR code" style="width:100%;background:#fff;border-radius:8px;margin:12px 0"><b>Scan to see the menu and order</b><div><a class="noprint muted" href="/qr.png" download="breakroom-menu-qr.png" style="text-decoration:underline">Save image</a></div></div>`;
 }
 const refresh = async () => { db = await (await api('/api/owner')).json(); draw(); };
 const upd = (id, ch) => api('/api/owner/menu', 'POST', { id, ...ch }).then(refresh);
@@ -133,9 +137,6 @@ async function exportXlsx() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 const addItem = () => api('/api/owner/menu', 'POST', { name: nn.value, price: np.value, category: nc.value }).then(() => { nn.value = np.value = nc.value = ''; refresh(); });
-const setTables = async n => { const r = await api('/api/owner/settings', 'POST', { tables: n }); document.getElementById('qerr').textContent = r.ok ? '' : (await r.json()).error; refresh(); };
-const addTable = () => setTables(db.tables + 1);
-const removeTable = () => db.tables > 1 && confirm('Remove table ' + db.tables + '?') && setTables(db.tables - 1);
 const showPay = () => document.getElementById('payimg').src = '/payqr.png?' + Date.now();
 function uploadPay(f) {
   if (!f) return;
@@ -186,7 +187,7 @@ async function showStorage() {
     el.textContent = `Online database: ${r.mb} MB used of the free ${r.limitMb} MB (${pct}%).` + (pct >= 80 ? ' Getting full, use the archive below' : '');
   } catch (e) { el.textContent = ''; }
 }
-const saveSet = () => api('/api/owner/settings', 'POST', { restaurant: rn.value, tables: tn.value }).then(refresh);
+const saveSet = () => api('/api/owner/settings', 'POST', { restaurant: rn.value }).then(refresh);
 let sock = null;
 const connect = () => { if (sock) return; sock = io({ auth: { pin } }); sock.on('state', () => db && refresh()); };
 document.getElementById('sname').value = staff;

@@ -1,6 +1,6 @@
 # The Breakroom: QR ordering
 
-Three screens. Customers scan the QR code on their table, order from their phone, and can call staff, ask for water or request the bill. The kitchen sees orders live (new, cooking, ready, served) plus staff and water requests, with a beep. The owner sees sales and bill requests, marks tables paid, edits the menu and prices, and prints QR codes.
+Three screens. Customers scan the cafe QR code, enter their name, order from their phone, and can call staff, ask for water or request the bill. The kitchen sees orders live (new, cooking, ready, served) plus staff and water requests, with a beep. The owner sees sales and bill requests, marks bills paid by customer name, edits the menu and prices, and prints the QR code.
 
 The menu comes from the chalkboard and lives in `breakroom-menu.json`. A few items whose prices were unreadable start hidden: set their price in the owner screen and tick "On menu".
 
@@ -15,7 +15,7 @@ Or double-click `start.bat`: it opens the kitchen and owner pages in separate ta
 
 | Screen | URL |
 |---|---|
-| Customer menu | /menu?table=N (opened by scanning the QR code) |
+| Customer menu | /menu (opened by scanning the QR code; asks the customer name first) |
 | Kitchen | /kitchen (kitchen PIN, tap "Enable sound" once) |
 | Owner | /owner (PIN needed) |
 
