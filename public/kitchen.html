@@ -5,7 +5,7 @@
 <header><h1>Kitchen</h1><span class="row"><span id="who"></span><span id="count" class="muted"></span><button id="snd" onclick="unlock()">Enable sound</button></span></header>
 <main>
   <form id="login" class="card" style="max-width:360px;margin:40px auto" onsubmit="event.preventDefault();login()">
-    <p><b>Your name</b></p><input id="sname" autocomplete="name" placeholder="e.g. Sita" maxlength="40"><p><b>Kitchen PIN</b></p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p id="err" class="muted"></p><button class="primary" style="width:100%">Open kitchen</button>
+    <p><b>Your name</b></p><input id="sname" list="kstaff" autocomplete="off" placeholder="Pick or type a name" maxlength="40"><datalist id="kstaff"><option>Panchalal</option></datalist><p><b>Kitchen PIN</b></p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p id="err" class="muted"></p><button class="primary" style="width:100%">Open kitchen</button>
   </form>
   <div id="app" style="display:none">
   <div id="callsWrap"><h3 class="cat">Table requests</h3><div class="grid" id="calls"></div></div>
@@ -58,7 +58,7 @@ async function login() {
   draw(await r.json());
   const s = io({ auth: { pin } }); s.on('state', draw); s.on('alert', a => { if (a.kind === 'order') beep(880); else if (a.kind === 'waiter' || a.kind === 'water' || a.kind === 'bill') beep(660); });
 }
-document.getElementById('sname').value = staff;
+document.getElementById('sname').value = staff || 'Panchalal';
 if (pin) login();
 setInterval(() => draw(last), 30000);
 </script>
