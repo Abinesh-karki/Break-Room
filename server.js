@@ -68,12 +68,13 @@ app.use(express.json({ limit: '3mb' }));
 app.use((req, res, next) => {
   const m = /^\/(menu|kitchen|owner|waiter|index)\.html$/.exec(req.path);
   // Only the owner screen is left: staff take every order at the counter. Old menu/kitchen links go there.
-  if (['/kitchen', '/menu', '/waiter'].includes(req.path)) return res.redirect(301, '/owner');
+  if (['/owner', '/kitchen', '/menu', '/waiter', '/the-break-room', '/the break room', '/thebreakroom'].includes(decodeURIComponent(req.path).toLowerCase().replace(/\/$/, '') || '/x')) return res.redirect(301, '/');
   if (req.method !== 'GET' || !m) return next();
   const q = req.url.slice(req.path.length);
-  res.redirect(301, (m[1] === 'index' ? '/' : m[1] !== 'owner' ? '/owner' : '/' + m[1]) + q);
+  res.redirect(301, '/' + q);
 });
-app.get('/', (req, res) => res.redirect('/owner'));
+// The owner screen is the whole app, shown at the main address
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'owner.html')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 // Address phones use to reach this PC: PUBLIC_URL if set, else this PC's Wi-Fi/LAN IP

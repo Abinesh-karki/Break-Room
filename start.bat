@@ -34,12 +34,12 @@ if not exist node_modules\pg (
 
 echo.
 echo The Breakroom is starting. Keep this window open while the cafe is running.
-echo Owner:   http://localhost:%PORT%/owner
+echo The Break Room: http://localhost:%PORT%/
 echo On phones on the same Wi-Fi, use this computer's address below with :%PORT%
 ipconfig | findstr /c:"IPv4"
 echo Owner PIN: %OWNER_PIN%   Kitchen PIN: %KITCHEN_PIN%
 echo.
 
-start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:%PORT%/owner"
+start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:%PORT%/"
 node server.js
 pause
