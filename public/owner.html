@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Owner · The Breakroom</title><link rel="stylesheet" href="style.css"><style>@media print{header,#dash,#menu,#qr>.card:first-child{display:none!important}body,main{background:#fff;color:#000}#qrs{grid-template-columns:repeat(3,1fr)}#qrs .card{background:#fff;color:#000;border:1px dashed #999;break-inside:avoid}#qrs .muted{color:#333}.noprint,#qerr{display:none!important}}</style></head>
+<title>THE BREAK ROOM</title><link rel="stylesheet" href="style.css"><style>@media print{header,#dash,#menu,#qr>.card:first-child{display:none!important}body,main{background:#fff;color:#000}#qrs{grid-template-columns:repeat(3,1fr)}#qrs .card{background:#fff;color:#000;border:1px dashed #999;break-inside:avoid}#qrs .muted{color:#333}.noprint,#qerr{display:none!important}}</style></head>
 <body>
-<header><h1>Owner</h1><span id="who"></span><span class="tabs"><button class="on" onclick="tab('pos',this)">New order</button><button onclick="tab('dash',this)">Overview</button><button onclick="tab('exp',this)">Expenses</button><button onclick="tab('menu',this)">Menu</button><button class="primary" onclick="exportXlsx()">Export to Excel</button></span></header>
+<header><h1>THE BREAK ROOM</h1><span id="who"></span><span class="tabs"><button class="on" onclick="tab('pos',this)">New order</button><button onclick="tab('dash',this)">Overview</button><button onclick="tab('exp',this)">Expenses</button><button onclick="tab('menu',this)">Menu</button><button class="primary" onclick="exportXlsx()">Export to Excel</button></span></header>
 <main>
   <div id="login" class="card" style="max-width:360px;margin:40px auto"><p><b>Who is this?</b></p><select id="sname"><option value="">Choose owner</option><option>Brabim</option><option>Sushant</option></select><p><b>Owner PIN</b></p><input id="pin" type="password"><p id="err" class="muted"></p><button class="primary" onclick="login()">Open</button></div>
   <div id="app" style="display:none">
