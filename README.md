@@ -15,9 +15,9 @@ Or double-click `start.bat`: it opens the kitchen and owner pages in separate ta
 
 | Screen | URL |
 |---|---|
-| Customer menu | /menu.html?table=N (opened by scanning the QR code) |
-| Kitchen | /kitchen.html (kitchen PIN, tap "Enable sound" once) |
-| Owner | /owner.html (PIN needed) |
+| Customer menu | /menu?table=N (opened by scanning the QR code) |
+| Kitchen | /kitchen (kitchen PIN, tap "Enable sound" once) |
+| Owner | /owner (PIN needed) |
 
 ## Phones on the same Wi-Fi
 

@@ -61,7 +61,15 @@ app.set('trust proxy', true);
 const server = http.createServer(app);
 const io = new Server(server);
 app.use(express.json({ limit: '3mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// Clean addresses: /menu, /kitchen, /owner. Old .html links still work by redirecting.
+app.use((req, res, next) => {
+  const m = /^\/(menu|kitchen|owner|waiter|index)\.html$/.exec(req.path);
+  if (req.method !== 'GET' || !m) return next();
+  const q = req.url.slice(req.path.length);
+  res.redirect(301, (m[1] === 'index' ? '/' : m[1] === 'waiter' ? '/kitchen' : '/' + m[1]) + q);
+});
+app.get('/', (req, res) => res.redirect('/menu'));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 // Address phones use to reach this PC: PUBLIC_URL if set, else this PC's Wi-Fi/LAN IP
 const lanIp = () => {
@@ -256,7 +264,7 @@ app.post('/api/owner/payqr', needPin, (req, res) => {
 
 app.get('/qr/:t.png', async (req, res) => {
   const base = publicBase(req);
-  const url = `${base}/menu.html?table=${Number(req.params.t)}`;
+  const url = `${base}/menu?table=${Number(req.params.t)}`;
   res.type('png').send(await QRCode.toBuffer(url, { width: 400, margin: 2 }));
 });
 
