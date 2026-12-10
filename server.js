@@ -116,8 +116,10 @@ app.post('/api/order', (req, res) => {
   }).filter(Boolean);
   if (!lines.length) return res.status(400).json({ error: 'Cart is empty' });
   const note = String(req.body.note || '').trim().slice(0, 200);
+  const name = String(req.body.name || '').trim().slice(0, 40);
+  if (!name) return res.status(400).json({ error: 'Please enter your name' });
   const order = {
-    id: db.nextOrder++, table, lines, note,
+    id: db.nextOrder++, table, name, lines, note,
     total: lines.reduce((s, l) => s + l.price * l.qty, 0),
     status: 'new', paid: false, at: Date.now()
   };

@@ -39,7 +39,7 @@ function draw(st) {
   const live = st.orders.filter(o => o.status in order).sort((a, b) => order[a.status] - order[b.status] || a.at - b.at);
   document.getElementById('count').textContent = live.length + ' active';
   document.getElementById('list').innerHTML = live.map(o => `<div class="card">
-    <div class="row"><b>Table ${o.table} · #${o.id}</b><span class="pill ${o.status}">${o.status}</span></div>
+    <div class="row"><span><b>Table ${o.table} · #${o.id}</b>${o.name ? `<div style="font-size:17px;font-weight:600">${esc(o.name)}</div>` : ''}</span><span class="pill ${o.status}">${o.status}</span></div>
     <div class="muted">${mins(o.at)} min ago</div>
     <ul>${o.lines.map(l => `<li><b>${l.qty}×</b> ${esc(l.name)}${l.note ? `<div class="lnote">${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
     ${o.note ? `<div class="knote"><b>Customer note</b><br>${esc(o.note)}</div>` : ''}

@@ -24,6 +24,8 @@
 </div></div>
 <div id="review" class="sheet" hidden><div class="card sheetin" role="dialog" aria-modal="true" aria-labelledby="rh">
   <div class="row"><h3 class="cat first" id="rh" style="margin:0">Your order</h3><button class="icon" onclick="closeReview()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <label for="cname" style="display:block;margin:16px 0 4px;font-weight:500">Your name <span class="muted">(required)</span></label>
+  <input id="cname" maxlength="40" autocomplete="given-name" placeholder="So staff know whose order it is">
   <div id="rlines"></div>
   <label for="note" style="display:block;margin:16px 0 4px;font-weight:500">Note for the kitchen</label>
   <textarea id="note" rows="2" maxlength="200" placeholder="Optional, e.g. less spicy, no onion, extra sauce"></textarea>
@@ -66,6 +68,7 @@ function place() {
   document.getElementById('rlines').innerHTML = ms.map(m => `<div class="line"><div style="flex:1"><div class="row"><span><b>${cart[m.id]}×</b> ${esc(m.name)}</span><span class="price muted">Rs ${(cart[m.id] * m.price).toLocaleString()}</span></div>
     <input maxlength="100" placeholder="Note for this item (optional)" aria-label="Note for ${esc(m.name)}" value="${esc(lineNotes[m.id] || '')}" oninput="lineNotes[${m.id}]=this.value"></div></div>`).join('');
   document.getElementById('rtotal').textContent = 'Rs ' + ms.reduce((s, m) => s + cart[m.id] * m.price, 0).toLocaleString();
+  document.getElementById('cname').value = localStorage.getItem('custName') || '';
   document.getElementById('review').hidden = false;
 }
 const closeReview = () => document.getElementById('review').hidden = true;
@@ -74,8 +77,10 @@ async function send() {
   if (sending) return; sending = true;
   try {
     const items = inCart().map(m => ({ id: m.id, qty: cart[m.id], note: lineNotes[m.id] || '' }));
-    const noteEl = document.getElementById('note');
-    const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table, items, note: noteEl.value }) });
+    const noteEl = document.getElementById('note'), nameEl = document.getElementById('cname'), name = nameEl.value.trim();
+    if (!name) { toast('Please enter your name'); nameEl.focus(); return; }
+    localStorage.setItem('custName', name);
+    const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table, name, items, note: noteEl.value }) });
     if (!r.ok) return toast((await r.json()).error || 'Order failed');
     for (const k in cart) delete cart[k]; for (const k in lineNotes) delete lineNotes[k];
     noteEl.value = ''; closeReview(); render(); await mine(); toast('Order sent to the kitchen');
