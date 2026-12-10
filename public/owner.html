@@ -35,6 +35,10 @@
   <div style="flex:1;min-width:220px"><p class="muted">Customers who choose "Pay by QR" see this. It's your Fonepay QR. To change it, upload a clear photo or screenshot of the new QR.</p>
   <input type="file" id="payfile" accept="image/png,image/jpeg,image/webp" onchange="uploadPay(this.files[0])"><p id="payerr" class="muted"></p>
   <button onclick="resetPay()">Use the original Breakroom Fonepay QR</button></div></div></div>
+<div class="card"><h3>Storage</h3><p id="storage" class="muted">Checking…</p>
+  <p class="muted">To free space: first an Excel file with all records is downloaded, then paid orders and expenses from before the month you pick are removed. Unpaid orders are never removed.</p>
+  <div class="row" style="flex-wrap:wrap;justify-content:flex-start"><label for="arcm">Remove records before</label><input id="arcm" type="month" style="width:auto"><button class="danger" onclick="archive()">Download Excel and archive</button></div>
+  <p id="arcmsg" class="muted"></p></div>
 <div class="card"><h3>Settings</h3><div class="row"><input id="rn" placeholder="Restaurant name"><input id="tn" type="number" placeholder="Tables"><button onclick="saveSet()">Save</button></div></div>
     </section>
     <section id="exp" style="display:none">
@@ -70,7 +74,7 @@ async function login() {
   changeName(); if (!staff) { document.getElementById('err').textContent = 'Choose who you are'; return; }
   if (document.getElementById('pin').value) pin = document.getElementById('pin').value;
   const r = await api('/api/owner'); if (!r.ok) { document.getElementById('err').textContent = 'Wrong PIN'; return; }
-  sessionStorage.setItem('pin', pin); db = await r.json(); connect(); showWho();
+  sessionStorage.setItem('pin', pin); db = await r.json(); connect(); showWho(); showStorage();
   document.getElementById('login').style.display = 'none'; document.getElementById('app').style.display = 'block'; draw();
 }
 function tab(id, b) { ['dash', 'exp', 'menu', 'qr'].forEach(s => document.getElementById(s).style.display = s === id ? 'block' : 'none'); document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); }
@@ -149,6 +153,25 @@ async function addExp() {
   eerr.textContent = 'Added.'; eds.value = ''; ea.value = ''; refresh();
 }
 const delExp = id => confirm('Delete this expense?') && api('/api/owner/expense/' + id, 'DELETE').then(refresh);
+async function archive() {
+  const m = document.getElementById('arcm').value, msg = document.getElementById('arcmsg');
+  if (!m) { msg.textContent = 'Pick a month first.'; return; }
+  await exportXlsx();
+  if (!confirm('Excel file downloaded. Check it opened fine, then press OK to remove paid orders and expenses from before ' + m + '. This cannot be undone.')) { msg.textContent = 'Nothing was removed.'; return; }
+  const r = await api('/api/owner/archive', 'POST', { before: m });
+  const j = await r.json();
+  msg.textContent = r.ok ? `Removed ${j.orders} orders and ${j.expenses} expenses. They are in the Excel file.` : j.error;
+  refresh(); showStorage();
+}
+async function showStorage() {
+  const el = document.getElementById('storage');
+  try {
+    const r = await (await api('/api/owner/storage')).json();
+    if (r.mb == null) { el.textContent = 'Data is saved on this computer (data.json).'; return; }
+    const pct = Math.round(r.mb / r.limitMb * 100);
+    el.textContent = `Online database: ${r.mb} MB used of the free ${r.limitMb} MB (${pct}%).` + (pct >= 80 ? ' Getting full: export to Excel and ask Claude to archive old orders.' : '');
+  } catch (e) { el.textContent = ''; }
+}
 const saveSet = () => api('/api/owner/settings', 'POST', { restaurant: rn.value, tables: tn.value }).then(refresh);
 let sock = null;
 const connect = () => { if (sock) return; sock = io({ auth: { pin } }); sock.on('state', () => db && refresh()); };

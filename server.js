@@ -158,6 +158,22 @@ app.post('/api/call/:id/done', needStaff, (req, res) => {
 
 // Owner
 app.get('/api/owner', needPin, (req, res) => res.json({ ...db, payImage: undefined, publicUrl: publicBase(req) }));
+// Archive: remove paid orders, finished requests and expenses dated before the chosen month (the owner downloads Excel first)
+app.post('/api/owner/archive', needPin, (req, res) => {
+  const before = String(req.body.before || '');
+  if (!/^\d{4}-\d{2}$/.test(before)) return res.status(400).json({ error: 'Pick a month' });
+  const [y, m] = before.split('-').map(Number);
+  const cutoff = new Date(y, m - 1, 1).getTime();
+  const n0 = db.orders.length, e0 = db.expenses.length;
+  db.orders = db.orders.filter(o => !(o.paid && o.at < cutoff));
+  db.calls = db.calls.filter(c => !(c.done && c.at < cutoff));
+  db.expenses = db.expenses.filter(e => e.date >= before + '-01');
+  save(); broadcast();
+  res.json({ orders: n0 - db.orders.length, expenses: e0 - db.expenses.length });
+});
+app.get('/api/owner/storage', needPin, async (req, res) => {
+  try { res.json({ mb: await store.sizeMB(), limitMb: Number(process.env.DB_LIMIT_MB) || 512 }); } catch (e) { res.json({ mb: null }); }
+});
 
 app.post('/api/owner/settings', needPin, (req, res) => {
   if (req.body.restaurant) db.restaurant = String(req.body.restaurant).slice(0, 60);
