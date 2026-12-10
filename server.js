@@ -180,6 +180,15 @@ app.post('/api/owner/archive', needPin, (req, res) => {
   save(); broadcast();
   res.json({ orders: n0 - db.orders.length, expenses: e0 - db.expenses.length });
 });
+// Start fresh: remove every order, request and expense (menu, tables, settings and payment QR stay)
+app.post('/api/owner/reset', needPin, (req, res) => {
+  if (req.body.confirm !== 'CLEAR') return res.status(400).json({ error: 'Type CLEAR to confirm' });
+  const n = { orders: db.orders.length, calls: db.calls.length, expenses: db.expenses.length };
+  Object.assign(db, { orders: [], calls: [], expenses: [], nextOrder: 1, nextCall: 1, nextExpense: 1 });
+  save(); broadcast();
+  console.log(`All records cleared by ${who(req) || 'owner'}`);
+  res.json(n);
+});
 app.get('/api/owner/storage', needPin, async (req, res) => {
   try { res.json({ mb: await store.sizeMB(), limitMb: Number(process.env.DB_LIMIT_MB) || 512 }); } catch (e) { res.json({ mb: null }); }
 });

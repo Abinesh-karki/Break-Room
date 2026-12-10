@@ -2,7 +2,7 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kitchen · The Breakroom</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>Kitchen</h1><span class="row"><span id="who"></span><span id="count" class="muted"></span><button id="snd" onclick="unlock()">Enable sound</button></span></header>
+<header><h1>Kitchen</h1><span class="row"><span id="who"></span><span id="count" class="muted"></span><span id="snd" class="pill new" hidden>Tap anywhere to turn on sound</span></span></header>
 <main>
   <form id="login" class="card" style="max-width:360px;margin:40px auto" onsubmit="event.preventDefault();login()">
     <p><b>Your name</b></p><input id="sname" list="kstaff" autocomplete="off" placeholder="Pick or type a name" maxlength="40"><datalist id="kstaff"><option>Panchalal</option></datalist><p><b>Kitchen PIN</b></p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p id="err" class="muted"></p><button class="primary" style="width:100%">Open kitchen</button>
@@ -20,8 +20,17 @@ const next = { new: ['cooking', 'Start cooking', 'warn'], cooking: ['ready', 'Ma
 const label = { waiter: 'Needs help', water: 'Water', bill: 'Bill' };
 const callLabel = c => c.kind === 'bill' ? (c.method === 'qr' ? 'Bill · paying by QR' : 'Bill · paying cash') : label[c.kind];
 let ctx = null;
-function unlock() { try { ctx = new AudioContext(); document.getElementById('snd').textContent = 'Sound on'; } catch (e) {} }
-function beep(f) { if (!ctx) return; const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = f; o.start(); o.stop(ctx.currentTime + .25); if (navigator.vibrate) navigator.vibrate(250); }
+// Sound is always on. Browsers only allow audio after the first tap or key press, so any tap unlocks it
+function unlock() {
+  try { ctx = ctx || new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+  setTimeout(() => document.getElementById('snd').hidden = !!ctx && ctx.state === 'running', 100);
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
+document.addEventListener('visibilitychange', () => !document.hidden && unlock());
+unlock();
+// While an order is still waiting to be started, chime again every 30 seconds
+setInterval(() => { if (last.orders.some(o => o.status === 'new')) { beep(880); setTimeout(() => beep(880), 350); } }, 30000);
+function beep(f) { if (navigator.vibrate) navigator.vibrate(250); if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.6; o.connect(g); g.connect(ctx.destination); o.frequency.value = f; o.start(); o.stop(ctx.currentTime + .3); }
 const mins = t => Math.floor((Date.now() - t) / 60000);
 const order = { new: 0, cooking: 1, ready: 2 };
 let last = { orders: [], calls: [] };

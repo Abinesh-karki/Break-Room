@@ -39,6 +39,10 @@
   <p class="muted">To free space: first an Excel file with all records is downloaded, then paid orders and expenses from before the month you pick are removed. Unpaid orders are never removed.</p>
   <div class="row" style="flex-wrap:wrap;justify-content:flex-start"><label for="arcm">Remove records before</label><input id="arcm" type="month" style="width:auto"><button class="danger" onclick="archive()">Download Excel and archive</button></div>
   <p id="arcmsg" class="muted"></p></div>
+<div class="card"><h3>Start fresh</h3>
+  <p class="muted">Removes every order, request and expense, for example after testing. Order numbers start again from 1. The menu, prices, tables and payment QR stay. An Excel copy of everything is downloaded first.</p>
+  <button class="danger" onclick="resetAll()">Clear all records</button>
+  <p id="rstmsg" class="muted"></p></div>
 <div class="card"><h3>Settings</h3><div class="row"><input id="rn" placeholder="Restaurant name"><input id="tn" type="number" placeholder="Tables"><button onclick="saveSet()">Save</button></div></div>
     </section>
     <section id="exp" style="display:none">
@@ -161,6 +165,16 @@ async function archive() {
   const r = await api('/api/owner/archive', 'POST', { before: m });
   const j = await r.json();
   msg.textContent = r.ok ? `Removed ${j.orders} orders and ${j.expenses} expenses. They are in the Excel file.` : j.error;
+  refresh(); showStorage();
+}
+async function resetAll() {
+  const msg = document.getElementById('rstmsg');
+  await exportXlsx();
+  const t = prompt('This removes ALL orders, requests and expenses and cannot be undone. An Excel copy was just downloaded. Type CLEAR to continue');
+  if (t === null || t.trim().toUpperCase() !== 'CLEAR') { msg.textContent = 'Nothing was removed'; return; }
+  const r = await api('/api/owner/reset', 'POST', { confirm: 'CLEAR' });
+  const j = await r.json();
+  msg.textContent = r.ok ? `Cleared ${j.orders} orders, ${j.calls} requests and ${j.expenses} expenses` : j.error;
   refresh(); showStorage();
 }
 async function showStorage() {
