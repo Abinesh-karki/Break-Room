@@ -67,11 +67,13 @@ app.use(express.json({ limit: '3mb' }));
 // Clean addresses: /menu, /kitchen, /owner. Old .html links still work by redirecting.
 app.use((req, res, next) => {
   const m = /^\/(menu|kitchen|owner|waiter|index)\.html$/.exec(req.path);
+  // Only the owner screen is left: staff take every order at the counter. Old menu/kitchen links go there.
+  if (['/kitchen', '/menu', '/waiter'].includes(req.path)) return res.redirect(301, '/owner');
   if (req.method !== 'GET' || !m) return next();
   const q = req.url.slice(req.path.length);
-  res.redirect(301, (m[1] === 'index' ? '/' : m[1] === 'waiter' ? '/kitchen' : '/' + m[1]) + q);
+  res.redirect(301, (m[1] === 'index' ? '/' : m[1] !== 'owner' ? '/owner' : '/' + m[1]) + q);
 });
-app.get('/', (req, res) => res.redirect('/menu'));
+app.get('/', (req, res) => res.redirect('/owner'));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 // Address phones use to reach this PC: PUBLIC_URL if set, else this PC's Wi-Fi/LAN IP
@@ -240,6 +242,35 @@ app.delete('/api/owner/expense/:id', needPin, (req, res) => {
 app.delete('/api/owner/menu/:id', needPin, (req, res) => {
   db.menu = db.menu.filter(m => m.id !== Number(req.params.id));
   save(); res.json(db.menu);
+});
+
+// Counter order: the owner picks items for a customer by name; it can be paid straight away or left as an open bill
+app.post('/api/owner/order', needPin, (req, res) => {
+  const name = cleanName(req.body.name);
+  if (!name) return res.status(400).json({ error: 'Enter the customer name' });
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  const lines = items.map(i => {
+    const m = db.menu.find(x => x.id === Number(i.id));
+    const qty = Math.min(Math.max(parseInt(i.qty) || 0, 0), 50);
+    const note = String(i.note || '').trim().slice(0, 100);
+    return m && qty ? { id: m.id, name: m.name, price: m.price, qty, ...(note && { note }) } : null;
+  }).filter(Boolean);
+  if (!lines.length) return res.status(400).json({ error: 'Pick at least one item' });
+  // Same name with an open counter bill: add to that bill, otherwise start a new one
+  const openBill = db.orders.find(o => !o.paid && o.source === 'counter' && o.name.toLowerCase() === name.toLowerCase());
+  const guest = openBill ? openBill.guest : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const by = who(req);
+  const order = {
+    id: db.nextOrder++, guest, name, lines, note: String(req.body.note || '').trim().slice(0, 200),
+    total: lines.reduce((s, l) => s + l.price * l.qty, 0),
+    status: 'served', source: 'counter', enteredBy: by, paid: false, at: Date.now()
+  };
+  db.orders.push(order);
+  const pay = req.body.pay;
+  if (pay === 'qr' || pay === 'cash')
+    db.orders.forEach(o => { if (o.guest === guest && !o.paid) { o.paid = true; o.method = pay; o.paidAt = Date.now(); o.paidBy = by; } });
+  save(); broadcast();
+  res.json(order);
 });
 
 app.post('/api/owner/pay/:guest', needPin, (req, res) => {

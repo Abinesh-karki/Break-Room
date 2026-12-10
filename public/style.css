@@ -87,3 +87,11 @@ th{color:var(--mute);font-weight:500;font-size:13px}
 .steps i{flex:1;height:4px;border-radius:2px;background:var(--line2);transition:background-color 300ms var(--ease)}
 .steps i.on{background:var(--pos)}
 .ostat{font-weight:500}
+
+/* Owner: counter ordering */
+.pos{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.pgrid .card{margin:0;padding:12px}
+.ticket{position:sticky;top:80px}
+#plines .row{padding:4px 0;color:var(--ink)}
+@media (max-width:820px){.pos{grid-template-columns:1fr}.ticket{position:static;order:-1}}

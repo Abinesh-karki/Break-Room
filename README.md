@@ -1,5 +1,8 @@
 # The Breakroom: QR ordering
 
+
+**Current setup (Dec 2026): one screen, /owner.** Brabim or Sushant take every order at the counter: pick items from the menu, type the customer's name, then mark it Paid QR, Paid cash, or save it to pay later (it shows under Open bills, grouped by name). Each order records who entered it and who marked it paid. The customer menu and kitchen screens were removed; their old links open /owner. The notes below describe the earlier three-screen version.
+
 Three screens. Customers scan the cafe QR code, enter their name, order from their phone, and can call staff, ask for water or request the bill. The kitchen sees orders live (new, cooking, ready, served) plus staff and water requests, with a beep. The owner sees sales and bill requests, marks bills paid by customer name, edits the menu and prices, and prints the QR code.
 
 The menu comes from the chalkboard and lives in `breakroom-menu.json`. A few items whose prices were unreadable start hidden: set their price in the owner screen and tick "On menu".
