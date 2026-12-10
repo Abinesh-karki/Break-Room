@@ -41,5 +41,5 @@ Or route a hostname such as order.kagajapatra.com to port 3000 in your existing 
 1. Make a free Neon database (neon.tech) and copy its connection string (`postgresql://...`).
 2. On render.com: New > Blueprint, pick this repository. Fill in `DATABASE_URL` (the Neon string), `OWNER_PIN` and `KITCHEN_PIN`.
 3. The app gets a fixed address like `https://breakroom.onrender.com`. QR codes on the Owner page use it automatically, so print them from the online Owner page.
-4. Free Render sleeps after 15 idle minutes. Keep it awake with a free monitor (e.g. UptimeRobot) that opens `https://YOUR-APP.onrender.com/healthz` every 5 minutes.
+4. Free Render sleeps after 15 idle minutes. The app keeps itself awake by visiting its own `/healthz` every 10 minutes (uses `RENDER_EXTERNAL_URL`, which Render sets).
 5. Records: use Owner > Export to Excel (the records.xlsx file on Render is temporary).

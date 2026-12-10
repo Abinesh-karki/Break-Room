@@ -249,6 +249,9 @@ prepare(loaded); save();
 server.listen(PORT, () => {
   console.log(`QR ordering running on http://localhost:${PORT}`);
   console.log(`Phones and QR codes use http://${lanIp()}:${PORT}`);
-  console.log(`Owner PIN: ${OWNER_PIN}, kitchen PIN: ${KITCHEN_PIN}`);
+  console.log(`Owner PIN set: ${OWNER_PIN === '1234' ? 'no (default 1234)' : 'yes'}`);
+  // On Render's free plan the app sleeps after 15 idle minutes. Visiting itself every 10 minutes keeps it awake.
+  const self = process.env.RENDER_EXTERNAL_URL;
+  if (self) setInterval(() => fetch(self + '/healthz').catch(() => {}), 10 * 60 * 1000);
 });
 }).catch(e => { console.error('Could not load data:', e.message); process.exit(1); });
